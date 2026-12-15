@@ -136,7 +136,6 @@ export function MissionControlTab() {
     missionStateRef.current = { progressPct: missionProgressPct, centerId };
   }, [v2xActive, centerId, reroutingTicks, missionProgressPct]);
 
-  // Smooth deterministic animation loop using requestAnimationFrame throttled to ~22Hz React state updates
   useEffect(() => {
     let rafId = 0;
     let lastFrameTime = performance.now();
@@ -152,7 +151,6 @@ export function MissionControlTab() {
 
         if (v2xRef.current.active) {
           const center = TRAUMA_CENTERS[missionStateRef.current.centerId];
-          // Advance mission deterministically (~3 sim seconds per real second for smooth live countdown)
           const simSecDelta = (elapsed / 1000) * 3.0;
           const pctDelta = (simSecDelta / center.etaSeconds) * 100;
           const nextPct = Math.min(100, missionStateRef.current.progressPct + pctDelta);
@@ -247,7 +245,7 @@ export function MissionControlTab() {
     setReroutingTicks(nextReroute);
     missionStateRef.current = { progressPct: nextActive ? 4 : 0, centerId };
     v2xRef.current = nextCtx;
-    pushImmediateEvent(mode, faults, nextCtx);
+    pushImmediateEvent(mode, faults, nextCtx, true);
   };
 
   const handleSelectTraumaCenter = (nextCenterId: TraumaCenterId) => {
@@ -267,7 +265,7 @@ export function MissionControlTab() {
     setReroutingTicks(nextReroute);
     missionStateRef.current = { progressPct: keptProgress, centerId: nextCenterId };
     v2xRef.current = nextCtx;
-    pushImmediateEvent(mode, faults, nextCtx);
+    pushImmediateEvent(mode, faults, nextCtx, v2xActive);
   };
 
   const injectAllFaults = () => {
@@ -335,14 +333,14 @@ export function MissionControlTab() {
         onSelectCenter={handleSelectTraumaCenter}
       />
 
-      {/* Top Mode & Isolation Governance Strip */}
-      <section className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-5">
+      {/* Mode & Fault-Injection Governance Panel */}
+      <section className="rounded-[6px] border border-[#DFDDD5] bg-[#FFFFFF] p-4 sm:p-5">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-50">
+            <h1 className="text-lg font-bold tracking-tight text-[#141413]">
               Mission Control &amp; Fault-Injection Simulator
             </h1>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[#6E6D67]">
               Autonomous Mobile Trauma-Care Unit · Medical (P63) · Robotics (P55) · Automotive ADAS (Isolated Guest)
             </p>
           </div>
@@ -350,16 +348,16 @@ export function MissionControlTab() {
           <div
             role="group"
             aria-label="Execution Isolation Mode"
-            className="inline-flex flex-col gap-1.5 rounded-md border border-[#1F2937] bg-[#090D16] p-1 sm:flex-row"
+            className="inline-flex flex-col gap-1 rounded-[5px] border border-[#DCDAD1] bg-[#F4F3EF] p-1 sm:flex-row"
           >
             <button
               type="button"
               onClick={() => handleModeSwitch('unprotected')}
               aria-pressed={mode === 'unprotected'}
-              className={`inline-flex items-center justify-center gap-2 rounded px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === 'unprotected'
-                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/50'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  ? 'bg-[#B91C1C] text-[#FFFFFF]'
+                  : 'text-[#4A4A46] hover:bg-[#E7E4DC] hover:text-[#141413]'
               }`}
             >
               <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -370,10 +368,10 @@ export function MissionControlTab() {
               type="button"
               onClick={() => handleModeSwitch('qnx_rt')}
               aria-pressed={mode === 'qnx_rt'}
-              className={`inline-flex items-center justify-center gap-2 rounded px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === 'qnx_rt'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  ? 'bg-[#157347] text-[#FFFFFF]'
+                  : 'text-[#4A4A46] hover:bg-[#E7E4DC] hover:text-[#141413]'
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -383,16 +381,16 @@ export function MissionControlTab() {
         </div>
 
         {/* Fault-Injection Control Bar */}
-        <div className="mt-4 border-t border-[#1F2937] pt-3.5">
+        <div className="mt-4 border-t border-[#ECEAE3] pt-3.5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="font-medium text-slate-300">
+              <span className="font-semibold text-[#141413]">
                 Interactive Fault-Injection Controls
               </span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
-              <span className="font-mono text-slate-400 tabular-nums">
+              <span aria-hidden="true" className="text-[#C8C5BA]">·</span>
+              <span className="font-mono text-[#6E6D67] tabular-nums">
                 Active Faults: {activeFaultCount}/4 · Safety Envelope:{' '}
-                <strong className={anySafetyViolation ? 'text-rose-400' : 'text-emerald-400'}>
+                <strong className={anySafetyViolation ? 'text-[#B91C1C]' : 'text-[#157347]'}>
                   {anySafetyViolation ? 'VIOLATION DETECTED' : 'DETERMINISTIC PASS (< 200 µs)'}
                 </strong>
               </span>
@@ -403,10 +401,10 @@ export function MissionControlTab() {
                 type="button"
                 onClick={handleTriggerV2xDispatch}
                 aria-pressed={v2xActive}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   v2xActive
-                    ? 'border-cyan-400 bg-cyan-500 text-slate-950 hover:bg-cyan-400'
-                    : 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                    ? 'border-[#C84B11] bg-[#C84B11] text-[#FFFFFF] hover:bg-[#A63D0D]'
+                    : 'border-[#C84B11] bg-[#FFF4EE] text-[#A63D0D] hover:bg-[#C84B11] hover:text-[#FFFFFF]'
                 }`}
               >
                 <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -420,7 +418,7 @@ export function MissionControlTab() {
               <button
                 type="button"
                 onClick={injectAllFaults}
-                className="inline-flex items-center gap-1.5 rounded-md border border-rose-500/50 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/25 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#B91C1C]/40 bg-[#FEF2F2] px-3 py-1.5 text-xs font-semibold text-[#B91C1C] transition-colors hover:bg-[#B91C1C] hover:text-[#FFFFFF] whitespace-nowrap"
               >
                 <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Stress Test: Inject ALL Faults</span>
@@ -429,7 +427,7 @@ export function MissionControlTab() {
               <button
                 type="button"
                 onClick={resetFaults}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#1F2937] bg-[#090D16] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-slate-500 hover:text-slate-100 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#D4D1C7] bg-[#F9F8F5] px-3 py-1.5 text-xs font-medium text-[#4A4A46] transition-colors hover:border-[#141413] hover:text-[#141413] whitespace-nowrap"
               >
                 <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Reset</span>
@@ -442,10 +440,10 @@ export function MissionControlTab() {
               type="button"
               onClick={() => toggleFault('canFlood')}
               aria-pressed={faults.canFlood}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
                 faults.canFlood
-                  ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                  : 'border-[#1F2937] bg-[#090D16] text-slate-300 hover:border-slate-600'
+                  ? 'border-[#B45309] bg-[#FEF3C7] font-semibold text-[#92400E]'
+                  : 'border-[#DCDAD1] bg-[#F9F8F5] text-[#4A4A46] hover:border-[#9E9B90] hover:text-[#141413]'
               }`}
             >
               <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -456,10 +454,10 @@ export function MissionControlTab() {
               type="button"
               onClick={() => toggleFault('roadShock')}
               aria-pressed={faults.roadShock}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
                 faults.roadShock
-                  ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                  : 'border-[#1F2937] bg-[#090D16] text-slate-300 hover:border-slate-600'
+                  ? 'border-[#B45309] bg-[#FEF3C7] font-semibold text-[#92400E]'
+                  : 'border-[#DCDAD1] bg-[#F9F8F5] text-[#4A4A46] hover:border-[#9E9B90] hover:text-[#141413]'
               }`}
             >
               <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -470,10 +468,10 @@ export function MissionControlTab() {
               type="button"
               onClick={() => toggleFault('arrhythmia')}
               aria-pressed={faults.arrhythmia}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
                 faults.arrhythmia
-                  ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
-                  : 'border-[#1F2937] bg-[#090D16] text-slate-300 hover:border-slate-600'
+                  ? 'border-[#B91C1C] bg-[#FEE2E2] font-semibold text-[#991B1B]'
+                  : 'border-[#DCDAD1] bg-[#F9F8F5] text-[#4A4A46] hover:border-[#9E9B90] hover:text-[#141413]'
               }`}
             >
               <HeartPulse className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -484,10 +482,10 @@ export function MissionControlTab() {
               type="button"
               onClick={() => toggleFault('adasSpike')}
               aria-pressed={faults.adasSpike}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
                 faults.adasSpike
-                  ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
-                  : 'border-[#1F2937] bg-[#090D16] text-slate-300 hover:border-slate-600'
+                  ? 'border-[#B91C1C] bg-[#FEE2E2] font-semibold text-[#991B1B]'
+                  : 'border-[#DCDAD1] bg-[#F9F8F5] text-[#4A4A46] hover:border-[#9E9B90] hover:text-[#141413]'
               }`}
             >
               <Cpu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -497,43 +495,43 @@ export function MissionControlTab() {
         </div>
       </section>
 
-      {/* Safety Violation Banner (Only visible when deadlines actually break) */}
+      {/* Safety Violation Banner */}
       {anySafetyViolation && (
         <div
           role="alert"
-          className="flex flex-col justify-between gap-3 rounded-lg border border-rose-500/50 bg-rose-950/35 px-4 py-3 sm:flex-row sm:items-center"
+          className="flex flex-col justify-between gap-3 rounded-[6px] border border-[#B91C1C] bg-[#FEF2F2] px-4 py-3 sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
-            <div className="text-xs leading-relaxed text-rose-200">
-              <strong className="font-semibold text-rose-100">Real-Time Safety Violation:</strong>{' '}
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
+            <div className="text-xs leading-relaxed text-[#7F1D1D]">
+              <strong className="font-semibold text-[#991B1B]">Real-Time Safety Violation:</strong>{' '}
               Unprotected POSIX scheduling allowed lower-criticality traffic to starve Priority 63 Medical ({latest.medJitterUs.toLocaleString()} µs) and Priority 55 Robotics ({latest.roboLatencyUs.toLocaleString()} µs). Switch to QNX SDP 8.0 + Hypervisor Hard-RT Mode to enforce hardware vCPU partitioning.
             </div>
           </div>
           <button
             type="button"
             onClick={() => handleModeSwitch('qnx_rt')}
-            className="rounded-md bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-400 whitespace-nowrap shrink-0"
+            className="rounded-[4px] bg-[#157347] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#115E3A] whitespace-nowrap shrink-0"
           >
             Engage QNX 8.0 Hard-RT Mode
           </button>
         </div>
       )}
 
-      {/* 3-Channel Live Telemetry Grid */}
+      {/* 3-Channel Live Oscilloscope Telemetry Grid */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         {/* Channel 1: Medical */}
-        <article className="flex flex-col rounded-lg border border-[#1F2937] bg-[#111827] p-4">
+        <article className="flex flex-col rounded-[6px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">Medical Channel</h2>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <h2 className="text-sm font-bold text-[#141413]">Medical Channel</h2>
+              <p className="mt-0.5 text-xs text-[#6E6D67]">
                 Priority 63 · ECG/SpO2 &amp; Infusion Governor · Budget &lt; 200 µs
               </p>
             </div>
             <span
               className={`inline-flex items-center gap-1 font-mono text-xs font-semibold whitespace-nowrap ${
-                medViolation ? 'text-rose-400' : 'text-emerald-400'
+                medViolation ? 'text-[#B91C1C]' : 'text-[#157347]'
               }`}
             >
               {medViolation ? (
@@ -550,41 +548,42 @@ export function MissionControlTab() {
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 border-y border-[#1F2937] py-2.5">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-y border-[#ECEAE3] py-2.5">
             <div>
-              <div className="text-[11px] text-slate-400">Deadline Jitter</div>
+              <div className="text-[11px] font-medium text-[#6E6D67]">Deadline Jitter</div>
               <div
                 data-testid="med-jitter-value"
-                className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${
-                  medViolation ? 'text-rose-400' : 'text-emerald-400'
+                className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${
+                  medViolation ? 'text-[#B91C1C]' : 'text-[#157347]'
                 }`}
               >
                 {latest.medJitterUs.toLocaleString()}
-                <span className="ml-1 text-[11px] font-normal text-slate-400">µs</span>
+                <span className="ml-1 text-[11px] font-normal text-[#6E6D67]">µs</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Infusion Rate</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-slate-100 tabular-nums">
+              <div className="text-[11px] font-medium text-[#6E6D67]">Infusion Rate</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-[#141413] tabular-nums">
                 {infusionRate.toFixed(1)}
-                <span className="ml-1 text-[11px] font-normal text-slate-400">mL/hr</span>
+                <span className="ml-1 text-[11px] font-normal text-[#6E6D67]">mL/hr</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Heart Rate</div>
+              <div className="text-[11px] font-medium text-[#6E6D67]">Heart Rate</div>
               <div
-                className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${
-                  faults.arrhythmia ? 'text-amber-400' : 'text-cyan-400'
+                className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${
+                  faults.arrhythmia ? 'text-[#C84B11]' : 'text-[#1D4ED8]'
                 }`}
               >
                 {ecgBpm}
-                <span className="ml-1 text-[11px] font-normal text-slate-400">BPM</span>
+                <span className="ml-1 text-[11px] font-normal text-[#6E6D67]">BPM</span>
               </div>
             </div>
           </div>
 
-          <div className="mt-3 rounded border border-[#1F2937] bg-[#090D16] p-2">
-            <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
+          {/* Recessed Matte-Carbon Hardware Scope Well */}
+          <div className="mt-3 rounded-[4px] border border-[#2A2C2A] bg-[#151615] p-2.5">
+            <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#9A9C95]">
               <span>LEAD II ECG (mV)</span>
               <span>{faults.arrhythmia ? 'ARRHYTHMIA INTERLOCK' : 'SINUS RHYTHM'}</span>
             </div>
@@ -595,14 +594,14 @@ export function MissionControlTab() {
               aria-label="Live Patient Lead II ECG Waveform"
             >
               {[24, 59, 94].map((y) => (
-                <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="#1F2937" strokeWidth="1" />
+                <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="#262826" strokeWidth="1" />
               ))}
               {[84, 168, 252, 336].map((x) => (
-                <line key={x} x1={x} y1="0" x2={x} y2="118" stroke="#1F2937" strokeDasharray="2 3" strokeWidth="1" />
+                <line key={x} x1={x} y1="0" x2={x} y2="118" stroke="#262826" strokeDasharray="2 3" strokeWidth="1" />
               ))}
               <polyline
                 fill="none"
-                stroke={medViolation ? '#F43F5E' : '#10B981'}
+                stroke={medViolation ? '#F06469' : '#34A86B'}
                 strokeWidth="2"
                 strokeLinejoin="round"
                 points={ecgPath}
@@ -612,17 +611,17 @@ export function MissionControlTab() {
         </article>
 
         {/* Channel 2: Robotics */}
-        <article className="flex flex-col rounded-lg border border-[#1F2937] bg-[#111827] p-4">
+        <article className="flex flex-col rounded-[6px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">Robotics Channel</h2>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <h2 className="text-sm font-bold text-[#141413]">Robotics Channel</h2>
+              <p className="mt-0.5 text-xs text-[#6E6D67]">
                 Priority 55 · 1 kHz Trauma Arm · CLOCK_MONOTONIC + Pulses
               </p>
             </div>
             <span
               className={`inline-flex items-center gap-1 font-mono text-xs font-semibold whitespace-nowrap ${
-                roboViolation ? 'text-rose-400' : 'text-emerald-400'
+                roboViolation ? 'text-[#B91C1C]' : 'text-[#157347]'
               }`}
             >
               {roboViolation ? (
@@ -639,41 +638,41 @@ export function MissionControlTab() {
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 border-y border-[#1F2937] py-2.5">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-y border-[#ECEAE3] py-2.5">
             <div>
-              <div className="text-[11px] text-slate-400">1 kHz Loop Latency</div>
+              <div className="text-[11px] font-medium text-[#6E6D67]">1 kHz Loop Latency</div>
               <div
                 data-testid="robo-latency-value"
-                className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${
-                  roboViolation ? 'text-rose-400' : 'text-emerald-400'
+                className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${
+                  roboViolation ? 'text-[#B91C1C]' : 'text-[#157347]'
                 }`}
               >
                 {latest.roboLatencyUs.toLocaleString()}
-                <span className="ml-1 text-[11px] font-normal text-slate-400">µs</span>
+                <span className="ml-1 text-[11px] font-normal text-[#6E6D67]">µs</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Roll Error</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-cyan-400 tabular-nums">
+              <div className="text-[11px] font-medium text-[#6E6D67]">Roll Error</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-[#1D4ED8] tabular-nums">
                 {latest.rollErr >= 0 ? '+' : ''}
                 {latest.rollErr.toFixed(2)}°
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Pitch / Yaw</div>
-              <div className="mt-0.5 font-mono text-sm font-semibold text-slate-200 tabular-nums leading-7">
+              <div className="text-[11px] font-medium text-[#6E6D67]">Pitch / Yaw</div>
+              <div className="mt-0.5 font-mono text-sm font-bold text-[#141413] tabular-nums leading-7">
                 {latest.pitchErr.toFixed(1)}° / {latest.yawErr.toFixed(1)}°
               </div>
             </div>
           </div>
 
-          <div className="mt-3 rounded border border-[#1F2937] bg-[#090D16] p-2">
-            <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
+          <div className="mt-3 rounded-[4px] border border-[#2A2C2A] bg-[#151615] p-2.5">
+            <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#9A9C95]">
               <span>3-AXIS STABILIZATION ERROR (±5.0°)</span>
               <span className="flex items-center gap-2">
-                <span className="text-cyan-400">Roll</span>
-                <span className="text-amber-400">Pitch</span>
-                <span className="text-emerald-400">Yaw</span>
+                <span className="text-[#5B8DEF]">Roll</span>
+                <span className="text-[#E09F3E]">Pitch</span>
+                <span className="text-[#34A86B]">Yaw</span>
               </span>
             </div>
             <svg
@@ -682,15 +681,15 @@ export function MissionControlTab() {
               role="img"
               aria-label="Live 3-Axis Robotic Stabilization Error Waveform"
             >
-              <line x1="0" y1="59" x2="420" y2="59" stroke="#334155" strokeWidth="1" />
+              <line x1="0" y1="59" x2="420" y2="59" stroke="#343734" strokeWidth="1" />
               {[24, 94].map((y) => (
-                <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="#1F2937" strokeDasharray="3 3" strokeWidth="1" />
+                <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="#262826" strokeDasharray="3 3" strokeWidth="1" />
               ))}
-              <polyline fill="none" stroke="#10B981" strokeWidth="1.5" opacity="0.85" points={yawPath} />
-              <polyline fill="none" stroke="#F59E0B" strokeWidth="1.75" opacity="0.9" points={pitchPath} />
+              <polyline fill="none" stroke="#34A86B" strokeWidth="1.5" opacity="0.85" points={yawPath} />
+              <polyline fill="none" stroke="#E09F3E" strokeWidth="1.75" opacity="0.9" points={pitchPath} />
               <polyline
                 fill="none"
-                stroke={roboViolation ? '#F43F5E' : '#06B6D4'}
+                stroke={roboViolation ? '#F06469' : '#5B8DEF'}
                 strokeWidth="2"
                 points={rollPath}
               />
@@ -699,56 +698,56 @@ export function MissionControlTab() {
         </article>
 
         {/* Channel 3: Automotive & Hypervisor */}
-        <article className="flex flex-col rounded-lg border border-[#1F2937] bg-[#111827] p-4">
+        <article className="flex flex-col rounded-[6px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">Automotive &amp; Hypervisor</h2>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <h2 className="text-sm font-bold text-[#141413]">Automotive &amp; Hypervisor</h2>
+              <p className="mt-0.5 text-xs text-[#6E6D67]">
                 Priority 25 CAN Gateway · Isolated ADAS Linux Guest
               </p>
             </div>
             <span
               className={`inline-flex items-center gap-1 font-mono text-xs font-semibold whitespace-nowrap ${
-                mode === 'qnx_rt' ? 'text-cyan-400' : 'text-amber-400'
+                mode === 'qnx_rt' ? 'text-[#1D4ED8]' : 'text-[#B45309]'
               }`}
             >
               {mode === 'qnx_rt' ? 'QVM ISOLATED' : 'SHARED UNPINNED'}
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 border-y border-[#1F2937] py-2.5">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-y border-[#ECEAE3] py-2.5">
             <div>
-              <div className="text-[11px] text-slate-400">CAN Throughput</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-cyan-400 tabular-nums">
+              <div className="text-[11px] font-medium text-[#6E6D67]">CAN Throughput</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-[#1D4ED8] tabular-nums">
                 {latest.canMsgRate.toLocaleString()}
-                <span className="ml-1 text-[11px] font-normal text-slate-400">msg/s</span>
+                <span className="ml-1 text-[11px] font-normal text-[#6E6D67]">msg/s</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">ADAS vCPU Load</div>
+              <div className="text-[11px] font-medium text-[#6E6D67]">ADAS vCPU Load</div>
               <div
-                className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${
-                  latest.adasCpuPct > 85 ? 'text-amber-400' : 'text-slate-100'
+                className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${
+                  latest.adasCpuPct > 85 ? 'text-[#C84B11]' : 'text-[#141413]'
                 }`}
               >
                 {latest.adasCpuPct}
-                <span className="ml-0.5 text-[11px] font-normal text-slate-400">%</span>
+                <span className="ml-0.5 text-[11px] font-normal text-[#6E6D67]">%</span>
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">vCPU Pinning</div>
-              <div className="mt-0.5 font-mono text-xs font-semibold text-slate-200 leading-7">
+              <div className="text-[11px] font-medium text-[#6E6D67]">vCPU Pinning</div>
+              <div className="mt-0.5 font-mono text-xs font-bold text-[#141413] leading-7">
                 {mode === 'qnx_rt' ? 'r0-1 | r2-3' : 'CONTENDED'}
               </div>
             </div>
           </div>
 
-          <div className="mt-3 rounded border border-[#1F2937] bg-[#090D16] p-2">
-            <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
+          <div className="mt-3 rounded-[4px] border border-[#2A2C2A] bg-[#151615] p-2.5">
+            <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#9A9C95]">
               <span>CAN RATE &amp; ADAS GUEST CPU</span>
               <span className="flex items-center gap-2">
-                <span className="text-cyan-400">CAN msg/s</span>
-                <span className="text-amber-400">ADAS %</span>
+                <span className="text-[#5B8DEF]">CAN msg/s</span>
+                <span className="text-[#E09F3E]">ADAS %</span>
               </span>
             </div>
             <svg
@@ -758,24 +757,23 @@ export function MissionControlTab() {
               aria-label="Live Automotive CAN-bus Throughput and ADAS Guest vCPU Load"
             >
               {[24, 59, 94].map((y) => (
-                <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="#1F2937" strokeWidth="1" />
+                <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="#262826" strokeWidth="1" />
               ))}
-              <polyline fill="none" stroke="#06B6D4" strokeWidth="1.8" points={canPath} />
-              <polyline fill="none" stroke="#F59E0B" strokeWidth="2" points={adasPath} />
+              <polyline fill="none" stroke="#5B8DEF" strokeWidth="1.8" points={canPath} />
+              <polyline fill="none" stroke="#E09F3E" strokeWidth="2" points={adasPath} />
             </svg>
           </div>
         </article>
       </div>
 
-      {/* Bottom Split: vCPU Core Partitioning + Real-Time Kernel Event Console */}
+      {/* Bottom Split: 4-Core SoC Partitioning + Real-Time Kernel Event Console */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Hardware vCPU Allocation Strip */}
-        <section className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 lg:col-span-5">
+        <section className="rounded-[6px] border border-[#DFDDD5] bg-[#FFFFFF] p-4 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-bold text-[#141413]">
               4-Core SoC Partitioning Map
             </h2>
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-[#6E6D67]">
               QEMU x86_64 / RPi5 Cortex-A76
             </span>
           </div>
@@ -815,36 +813,36 @@ export function MissionControlTab() {
               return (
                 <div
                   key={c.core}
-                  className="rounded border border-[#1F2937] bg-[#090D16] p-3"
+                  className="rounded-[4px] border border-[#E5E3DB] bg-[#F9F8F5] p-3"
                 >
                   <div className="flex items-center justify-between font-mono text-xs">
-                    <span className="font-semibold text-slate-100">{c.core}</span>
+                    <span className="font-bold text-[#141413]">{c.core}</span>
                     <span
-                      className={`tabular-nums ${
+                      className={`font-semibold tabular-nums ${
                         c.isolated
-                          ? 'text-emerald-400'
+                          ? 'text-[#157347]'
                           : hot
                             ? mode === 'qnx_rt'
-                              ? 'text-amber-400'
-                              : 'text-rose-400'
-                            : 'text-cyan-400'
+                              ? 'text-[#C84B11]'
+                              : 'text-[#B91C1C]'
+                            : 'text-[#1D4ED8]'
                       }`}
                     >
                       {c.load}%
                     </span>
                   </div>
-                  <div className="mt-1 text-xs font-medium text-slate-300">{c.owner}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">{c.task}</div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#1F2937]">
+                  <div className="mt-1 text-xs font-semibold text-[#141413]">{c.owner}</div>
+                  <div className="mt-0.5 text-[11px] text-[#6E6D67]">{c.task}</div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[2px] bg-[#E2E0D8]">
                     <div
                       className={`h-full transition-all duration-150 ${
                         c.isolated
-                          ? 'bg-emerald-500'
+                          ? 'bg-[#157347]'
                           : hot
                             ? mode === 'qnx_rt'
-                              ? 'bg-amber-500'
-                              : 'bg-rose-500'
-                            : 'bg-cyan-500'
+                              ? 'bg-[#C84B11]'
+                              : 'bg-[#B91C1C]'
+                            : 'bg-[#1D4ED8]'
                       }`}
                       style={{ width: `${Math.min(100, c.load)}%` }}
                     />
@@ -856,44 +854,44 @@ export function MissionControlTab() {
         </section>
 
         {/* Real-Time Kernel Event Console */}
-        <section className="flex flex-col rounded-lg border border-[#1F2937] bg-[#111827] p-4 lg:col-span-7">
+        <section className="flex flex-col rounded-[6px] border border-[#DFDDD5] bg-[#FFFFFF] p-4 lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-cyan-400" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-slate-100">
+              <Terminal className="h-4 w-4 text-[#C84B11]" aria-hidden="true" />
+              <h2 className="text-sm font-bold text-[#141413]">
                 Real-Time Kernel Event Console
               </h2>
             </div>
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-[#6E6D67]">
               {mode === 'qnx_rt' ? 'procnto-smp-instr · QVM' : 'POSIX CFS (Non-Isolated)'}
             </span>
           </div>
 
           <div
             data-testid="kernel-event-console"
-            className="mt-3 h-52 overflow-y-auto rounded border border-[#1F2937] bg-[#090D16] p-3 font-mono text-xs"
+            className="hardware-well mt-3 h-52 overflow-y-auto rounded-[4px] border border-[#2A2C2A] bg-[#151615] p-3 font-mono text-xs"
           >
             <div className="space-y-1.5">
               {events.map((ev) => {
                 const colorClass =
                   ev.severity === 'critical'
-                    ? 'text-rose-400'
+                    ? 'text-[#F06469]'
                     : ev.severity === 'warning'
-                      ? 'text-amber-400'
+                      ? 'text-[#E09F3E]'
                       : ev.severity === 'ipc'
-                        ? 'text-cyan-400'
-                        : 'text-emerald-400';
+                        ? 'text-[#5B8DEF]'
+                        : 'text-[#34A86B]';
                 return (
                   <div
                     key={ev.id}
-                    className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-[#1F2937]/60 pb-1.5 last:border-b-0"
+                    className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-[#252725] pb-1.5 last:border-b-0"
                   >
-                    <span className="text-slate-500 tabular-nums">
+                    <span className="text-[#787A73] tabular-nums">
                       [{(ev.timestampMs / 1000).toFixed(3)}s]
                     </span>
-                    <span className="text-slate-400">{ev.subsystem}</span>
+                    <span className="text-[#9A9C95]">{ev.subsystem}</span>
                     <span className={`font-semibold ${colorClass}`}>{ev.code}</span>
-                    <span className="text-slate-300">{ev.detail}</span>
+                    <span className="text-[#E8E6DF]">{ev.detail}</span>
                   </div>
                 );
               })}

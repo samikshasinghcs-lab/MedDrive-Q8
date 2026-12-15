@@ -82,19 +82,19 @@ export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProp
       role="dialog"
       aria-modal="true"
       aria-labelledby="judge-tour-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/60 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-[#1F2937] bg-[#090D16] shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[6px] border border-[#D4D1C7] bg-[#F4F3EF] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#1F2937] bg-[#111827] px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#DFDDD5] bg-[#FFFFFF] px-6 py-4">
           <div>
-            <h2 id="judge-tour-title" className="text-lg font-semibold text-slate-50">
+            <h2 id="judge-tour-title" className="text-lg font-bold tracking-tight text-[#141413]">
               60-Second Judge Tour — MedDrive-Q8 Architecture Map
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[#6E6D67]">
               Autonomous mobile trauma-care unit verifying Medical, Robotics, and Automotive mixed-criticality isolation on QNX SDP 8.0 &amp; QNX Hypervisor (QEMU x86_64 &amp; Raspberry Pi 5).
             </p>
           </div>
@@ -102,35 +102,35 @@ export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProp
             type="button"
             onClick={onClose}
             aria-label="Close Judge Tour"
-            className="rounded-md p-2 text-slate-400 transition-colors hover:bg-[#1F2937] hover:text-slate-100"
+            className="rounded-[4px] p-2 text-[#6E6D67] transition-colors hover:bg-[#ECEAE3] hover:text-[#141413]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="overflow-y-auto p-6">
-          <div className="mb-5 grid grid-cols-1 gap-3 border-b border-[#1F2937] pb-5 sm:grid-cols-3">
-            <div className="rounded-md border border-[#1F2937] bg-[#111827] p-3.5">
-              <div className="text-xs font-medium text-emerald-400">Step 1 · 20s Demo</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                In Mission Control, switch to Unprotected Mode and inject ADAS AI Spike to watch latency exceed 15,000 µs. Flip to QNX SDP 8.0 + Hypervisor Mode to lock jitter under 180 µs.
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
+              <div className="font-mono text-[11px] font-semibold text-[#157347]">01 · 20s Live Demo</div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#4A4A46]">
+                Trigger V2X Crash Dispatch and inject ADAS AI Spike in Unprotected Mode to see latency exceed 15,000 µs. Switch to QNX SDP 8.0 + Hypervisor Mode to lock jitter under 180 µs.
               </p>
             </div>
-            <div className="rounded-md border border-[#1F2937] bg-[#111827] p-3.5">
-              <div className="text-xs font-medium text-cyan-400">Step 2 · 20s Audit</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Open C99 Auditor &amp; Hypervisor Linter to inspect all 10 live QNX rules, apply 1-click hardening to 100/100 CERTIFIED, and export SARIF 2.1.0 JSON.
+            <div className="rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
+              <div className="font-mono text-[11px] font-semibold text-[#C84B11]">02 · 20s Static Audit</div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#4A4A46]">
+                Inspect all 10 live QNX rules in C99 Auditor &amp; Hypervisor Linter, apply 1-click hardening to 100/100 CERTIFIED, and export SARIF 2.1.0 JSON.
               </p>
             </div>
-            <div className="rounded-md border border-[#1F2937] bg-[#111827] p-3.5">
-              <div className="text-xs font-medium text-amber-400">Step 3 · 20s Proof</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Compare 14.8 ms priority inversion vs. 118 µs P99 in Trace Profiler, then download libq8safe.h, Makefile, and cli/meddrive-q8.mjs from Repo Exporter.
+            <div className="rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
+              <div className="font-mono text-[11px] font-semibold text-[#1D4ED8]">03 · 20s Trace &amp; Export</div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#4A4A46]">
+                Compare 14.8 ms priority inversion vs. 118 µs P99 in Trace Profiler, then export libq8safe.h, Makefile, and cli/meddrive-q8.mjs from Repo Exporter.
               </p>
             </div>
           </div>
 
-          <div className="divide-y divide-[#1F2937] rounded-md border border-[#1F2937] bg-[#111827]">
+          <div className="divide-y divide-[#ECEAE3] rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF]">
             {TOUR_DOMAINS.map((item) => (
               <div
                 key={item.domain}
@@ -138,11 +138,11 @@ export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProp
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="text-sm font-semibold text-slate-100">{item.domain}</span>
-                    <span aria-hidden="true" className="text-slate-600">·</span>
-                    <span className="font-mono text-xs text-cyan-400">{item.qnxFeature}</span>
+                    <span className="text-sm font-semibold text-[#141413]">{item.domain}</span>
+                    <span aria-hidden="true" className="text-[#C8C5BA]">·</span>
+                    <span className="font-mono text-xs font-medium text-[#1D4ED8]">{item.qnxFeature}</span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{item.evidence}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#4A4A46]">{item.evidence}</p>
                 </div>
                 <button
                   type="button"
@@ -150,7 +150,7 @@ export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProp
                     onNavigate(item.targetTab);
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#1F2937] bg-[#090D16] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-cyan-500/50 hover:text-cyan-300 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#D4D1C7] bg-[#F9F8F5] px-3 py-2 text-xs font-semibold text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F3EF] whitespace-nowrap shrink-0"
                 >
                   <span>{item.tabLabel}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -160,14 +160,14 @@ export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProp
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#1F2937] bg-[#111827] px-6 py-3">
-          <span className="font-mono text-xs text-slate-400">
+        <div className="flex items-center justify-between border-t border-[#DFDDD5] bg-[#FFFFFF] px-6 py-3">
+          <span className="font-mono text-xs text-[#6E6D67]">
             100% deterministic client-side engine · QEMU x86_64 &amp; RPi5 aarch64le targets
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-cyan-400 whitespace-nowrap"
+            className="rounded-[4px] bg-[#141413] px-4 py-2 text-xs font-semibold text-[#F4F3EF] transition-colors hover:bg-[#2B2B29] whitespace-nowrap"
           >
             Return to Workbench
           </button>

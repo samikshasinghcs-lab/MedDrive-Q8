@@ -14,14 +14,14 @@ export default function App() {
   const [judgeTourOpen, setJudgeTourOpen] = useState<boolean>(false);
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100">
+    <div className="min-h-screen bg-[#F4F3EF] text-[#141413]">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenJudgeTour={() => setJudgeTourOpen(true)}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
         {activeTab === 'mission' && <MissionControlTab />}
         {activeTab === 'auditor' && <StaticAuditorTab />}
         {activeTab === 'hypervisor' && <BootHypervisorTab />}

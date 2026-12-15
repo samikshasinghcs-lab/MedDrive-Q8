@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
   html,
   body {
-    background-color: #090d16;
-    color: #f1f5f9;
+    background-color: #f4f3ef;
+    color: #141413;
     font-family: var(--font-sans);
     overflow-x: clip;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #1f2937 #090d16;
+    scrollbar-color: #c8c5ba #eceae3;
   }
 
   *::-webkit-scrollbar {
@@ -25,17 +25,29 @@
   }
 
   *::-webkit-scrollbar-track {
-    background: #090d16;
+    background: #eceae3;
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #1f2937;
-    border-radius: 4px;
+    background-color: #c8c5ba;
+    border-radius: 3px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #334155;
+    background-color: #9e9b90;
   }
+}
+
+.hardware-well {
+  scrollbar-color: #3a3c39 #151615;
+}
+
+.hardware-well::-webkit-scrollbar-track {
+  background: #151615;
+}
+
+.hardware-well::-webkit-scrollbar-thumb {
+  background-color: #3a3c39;
 }
 
 .tabular-nums {

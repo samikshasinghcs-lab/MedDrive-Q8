@@ -1,80 +1,84 @@
+import { useMemo, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
-import { WorkbenchTabId } from '../types/workbench';
+import { buildQnxTechVerificationTable } from '../data/qnxTechMatrix';
+import { WorkbenchSectionId } from '../types/workbench';
 
 interface JudgeTourModalProps {
   open: boolean;
   onClose: () => void;
-  onNavigate: (tab: WorkbenchTabId) => void;
+  onNavigate: (section: WorkbenchSectionId, subTab?: string, payload?: string) => void;
 }
 
 interface TourDomainItem {
   domain: string;
   qnxFeature: string;
   evidence: string;
-  targetTab: WorkbenchTabId;
+  targetSection: WorkbenchSectionId;
+  targetSubTab?: string;
   tabLabel: string;
 }
 
 const TOUR_DOMAINS: TourDomainItem[] = [
   {
-    domain: 'Medical & Robotics',
-    qnxFeature: 'Priority 63 / 55 Preemptive RTOS · TimerCreate(CLOCK_MONOTONIC) · Pulses',
+    domain: 'QNX 8.0 Internals & Kernel Inspector',
+    qnxFeature: 'Live pidin · Priority Inheritance Boost · procmgr_ability() & Rogue Block',
     evidence:
-      'Live ECG infusion governor (< 200 µs deadline) & 1 kHz active-stabilization robotic arm absorbing 4.2G road shocks without deadline misses.',
-    targetTab: 'mission',
-    tabLabel: 'Open Mission Control',
+      'Inspect live STATE_RECEIVE/STATE_REPLY/STATE_RUNNING thread states, watch P63 MsgSendv() elevate auto_can_gw (25r→63r), and trigger EPERM/EACCES rogue access blocks.',
+    targetSection: 'overview',
+    targetSubTab: 'internals',
+    tabLabel: 'Open Kernel Inspector',
   },
   {
-    domain: 'Automotive & Mobility',
-    qnxFeature: 'QNX Hypervisor (.qvmconf) · Physical vCPU Pinning (r0-r1 vs r2-r3) · SMMU',
+    domain: 'Overview & Runtime Isolation',
+    qnxFeature: 'Priority 63 / 55 Preemptive RTOS · V2X Handoff · CLOCK_MONOTONIC',
     evidence:
-      'Isolates 98% CPU ADAS Linux guest and 10k msg/s CAN-bus flood so safety-critical medical and robotic vCPUs never experience starvation.',
-    targetTab: 'hypervisor',
-    tabLabel: 'Open Hypervisor Linter',
+      'Executive health dashboard + live ECG infusion governor (< 200 µs) and 1 kHz trauma robotic arm absorbing 4.2G shocks under isolated QNX Hypervisor vCPUs.',
+    targetSection: 'overview',
+    targetSubTab: 'telemetry',
+    tabLabel: 'Open Telemetry Sim',
   },
   {
-    domain: 'Developer Tooling',
-    qnxFeature: 'qnx-lens 10-Rule C99 Static Auditor · SARIF 2.1.0 CI/CD · Host CLI',
+    domain: 'Static Analysis (qnx-lens + MISRA/CWE)',
+    qnxFeature: '10-Rule C99 Auditor · MsgSendv/MsgReceivev · procmgr_ability_create()',
     evidence:
-      'Catches MsgReceive reply deadlocks, _NTO_CHF_FIXED_PRIORITY inversions, and unsafe InterruptAttach ISRs live in browser or via cli/meddrive-q8.mjs.',
-    targetTab: 'auditor',
-    tabLabel: 'Open C99 Auditor',
+      'Audits native Neutrino IPC, /dev/meddrive_infusion & /dev/robo_gimbal resource managers, InterruptAttachEvent, and shm_open/posix_typed_mem_open rings with 1-click hardening.',
+    targetSection: 'static-analysis',
+    targetSubTab: 'auditor',
+    tabLabel: 'Open Static Analysis',
   },
   {
-    domain: 'Low-Level Drivers',
-    qnxFeature: 'resmgr_attach · InterruptAttachEvent · mmap_device_io · procmgr_ability',
+    domain: 'Hypervisor & Boot Image Builder',
+    qnxFeature: 'mkifs .build + slogger2 + [type=med_rt_t] secpol · .qvmconf Partitioning',
     evidence:
-      'Authentic C99 6-DOF IMU MMIO driver and resource managers with ThreadCtl(_NTO_TCTL_IO, 0), MAP_DEVICE_FAILED checks, and least-privilege sandboxing.',
-    targetTab: 'auditor',
-    tabLabel: 'Inspect IMU Driver',
+      'Validates procnto-smp-instr, slogger2 -s 2048k + waitfor /dev/slog2, inline secpol type tags, disjoint cores (r0-r1 vs r2-r3), SMMU, and read-only ADAS shmem.',
+    targetSection: 'hypervisor',
+    targetSubTab: 'mkifs',
+    tabLabel: 'Open Hypervisor',
   },
   {
-    domain: 'QNX-Specific Tech',
-    qnxFeature: 'mkifs .build Validation · procnto-smp-instr · tracelogger & traceprinter',
+    domain: 'Tracing & Safety Validation (ISO 26262)',
+    qnxFeature: 'tracelogger / traceprinter Gantt · ASIL-D Matrix · 5-Step QNX Codelab',
     evidence:
-      'Validates IFS shared-library graphs and parses real traceprinter captures showing 14.8 ms priority inversion vs. 118 µs P99 QNX 8.0 determinism.',
-    targetTab: 'profiler',
+      'Compares 14.8 ms POSIX priority inversion vs. 118 µs P99 QNX 8.0 determinism alongside live ISO 26262 requirement compliance and QEMU walkthrough.',
+    targetSection: 'tracing',
+    targetSubTab: 'profiler',
     tabLabel: 'Open Trace Profiler',
   },
   {
-    domain: 'Open-Source Ecosystem',
-    qnxFeature: 'MIT-Licensed libq8safe.h · Dual-Target QEMU x86_64 & RPi5 aarch64le Makefile',
+    domain: 'Repository, README & CycloneDX SBOM',
+    qnxFeature: '13 MIT-Licensed Artifacts · QNX Tech Table · Host CLI & SBOM',
     evidence:
-      'Header-only C99 monotonic deadline guards, deterministic watchdogs, safe pulse macros, and zero-dependency Node.js CI linter ready for export.',
-    targetTab: 'exporter',
-    tabLabel: 'Open Repo Exporter',
-  },
-  {
-    domain: 'Best Codelab / Tutorial',
-    qnxFeature: 'Interactive 5-Step QEMU + SDP 8.0 Walkthrough with Knowledge Checks',
-    evidence:
-      'Step-by-step copyable qcc, mkifs, qvm, tracelogger, and traceprinter commands with progress tracking and full CODELAB.md export.',
-    targetTab: 'codelab',
-    tabLabel: 'Open 5-Step Codelab',
+      'Inspect and export all 4 C99 services, libq8safe.h, Makefile, meddrive_q8.build, .qvmconf, README.md verification table, and CycloneDX 1.5 SBOM.',
+    targetSection: 'repository',
+    targetSubTab: 'tech-matrix',
+    tabLabel: 'Open Tech Matrix',
   },
 ];
 
 export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProps) {
+  const [modalTab, setModalTab] = useState<'tour' | 'matrix'>('tour');
+  const techRows = useMemo(() => buildQnxTechVerificationTable(), []);
+
   if (!open) return null;
 
   return (
@@ -82,92 +86,156 @@ export function JudgeTourModal({ open, onClose, onNavigate }: JudgeTourModalProp
       role="dialog"
       aria-modal="true"
       aria-labelledby="judge-tour-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[6px] border border-[#D4D1C7] bg-[#F4F3EF] shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-[6px] border border-[#32353B] bg-[#131416] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#DFDDD5] bg-[#FFFFFF] px-6 py-4">
-          <div>
-            <h2 id="judge-tour-title" className="text-lg font-bold tracking-tight text-[#141413]">
-              60-Second Judge Tour — MedDrive-Q8 Architecture Map
-            </h2>
-            <p className="mt-1 text-xs text-[#6E6D67]">
-              Autonomous mobile trauma-care unit verifying Medical, Robotics, and Automotive mixed-criticality isolation on QNX SDP 8.0 &amp; QNX Hypervisor (QEMU x86_64 &amp; Raspberry Pi 5).
-            </p>
+        <div className="border-b border-[#242629] bg-[#17181B] px-5 py-3.5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="judge-tour-title" className="text-base font-bold tracking-tight text-[#F2EFE9]">
+                60-Second Judge Tour — QNX SDP 8.0 &amp; Hypervisor Verification
+              </h2>
+              <p className="mt-0.5 text-xs text-[#9DA3AC]">
+                Deterministic QNX SDP 8.0 &amp; Hypervisor Safety Verification &amp; Simulation Workbench paired with compile-ready C99 modules, mkifs .build scripts, .qvmconf configs, and Node.js CLI.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Architecture Tour"
+              className="rounded-[4px] p-1.5 text-[#7E838B] transition-colors hover:bg-[#23252A] hover:text-[#F2EFE9] shrink-0"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Judge Tour"
-            className="rounded-[4px] p-2 text-[#6E6D67] transition-colors hover:bg-[#ECEAE3] hover:text-[#141413]"
+
+          <div
+            role="tablist"
+            aria-label="Judge Tour Views"
+            className="mt-3 inline-flex rounded-[4px] border border-[#2C2E33] bg-[#101113] p-0.5 text-xs"
           >
-            <X className="h-4 w-4" />
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modalTab === 'tour'}
+              onClick={() => setModalTab('tour')}
+              className={`rounded-[3px] px-3 py-1 font-semibold whitespace-nowrap ${
+                modalTab === 'tour'
+                  ? 'bg-[#D8DCE2] text-[#0E0F10]'
+                  : 'text-[#9DA3AC] hover:text-[#F2EFE9]'
+              }`}
+            >
+              60-Second Walkthrough
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modalTab === 'matrix'}
+              onClick={() => setModalTab('matrix')}
+              className={`rounded-[3px] px-3 py-1 font-semibold whitespace-nowrap ${
+                modalTab === 'matrix'
+                  ? 'bg-[#D8DCE2] text-[#0E0F10]'
+                  : 'text-[#9DA3AC] hover:text-[#F2EFE9]'
+              }`}
+            >
+              QNX-Specific Tech Verification Table
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-y-auto p-6">
-          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
-              <div className="font-mono text-[11px] font-semibold text-[#157347]">01 · 20s Live Demo</div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4A4A46]">
-                Trigger V2X Crash Dispatch and inject ADAS AI Spike in Unprotected Mode to see latency exceed 15,000 µs. Switch to QNX SDP 8.0 + Hypervisor Mode to lock jitter under 180 µs.
-              </p>
-            </div>
-            <div className="rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
-              <div className="font-mono text-[11px] font-semibold text-[#C84B11]">02 · 20s Static Audit</div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4A4A46]">
-                Inspect all 10 live QNX rules in C99 Auditor &amp; Hypervisor Linter, apply 1-click hardening to 100/100 CERTIFIED, and export SARIF 2.1.0 JSON.
-              </p>
-            </div>
-            <div className="rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF] p-4">
-              <div className="font-mono text-[11px] font-semibold text-[#1D4ED8]">03 · 20s Trace &amp; Export</div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#4A4A46]">
-                Compare 14.8 ms priority inversion vs. 118 µs P99 in Trace Profiler, then export libq8safe.h, Makefile, and cli/meddrive-q8.mjs from Repo Exporter.
-              </p>
-            </div>
-          </div>
-
-          <div className="divide-y divide-[#ECEAE3] rounded-[5px] border border-[#DFDDD5] bg-[#FFFFFF]">
-            {TOUR_DOMAINS.map((item) => (
-              <div
-                key={item.domain}
-                className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="text-sm font-semibold text-[#141413]">{item.domain}</span>
-                    <span aria-hidden="true" className="text-[#C8C5BA]">·</span>
-                    <span className="font-mono text-xs font-medium text-[#1D4ED8]">{item.qnxFeature}</span>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[#4A4A46]">{item.evidence}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate(item.targetTab);
-                    onClose();
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#D4D1C7] bg-[#F9F8F5] px-3 py-2 text-xs font-semibold text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F3EF] whitespace-nowrap shrink-0"
+        <div className="overflow-y-auto p-4 sm:p-5">
+          {modalTab === 'tour' ? (
+            <div className="divide-y divide-[#232529] rounded-[5px] border border-[#282A2E] bg-[#17181B]">
+              {TOUR_DOMAINS.map((item) => (
+                <div
+                  key={item.domain}
+                  className="flex flex-col justify-between gap-3 px-4 py-3 sm:flex-row sm:items-center"
                 >
-                  <span>{item.tabLabel}</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="text-xs font-bold text-[#F2EFE9]">{item.domain}</span>
+                      <span aria-hidden="true" className="text-[#4F545C]">·</span>
+                      <span className="font-mono text-[11px] text-[#C6A972]">{item.qnxFeature}</span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#9DA3AC]">{item.evidence}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate(item.targetSection, item.targetSubTab);
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#34373D] bg-[#1E2024] px-3 py-1.5 text-xs font-semibold text-[#D8DCE2] transition-colors hover:border-[#C6A972] hover:text-[#F2EFE9] whitespace-nowrap shrink-0"
+                  >
+                    <span>{item.tabLabel}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-[5px] border border-[#282A2E] bg-[#17181B]">
+              <table
+                data-testid="judge-tech-verification-table"
+                className="w-full border-collapse text-left text-xs"
+              >
+                <thead>
+                  <tr className="border-b border-[#24262A] bg-[#141518] font-mono text-[11px] text-[#7E838B]">
+                    <th className="px-3 py-2.5">QNX 8.0 Capability</th>
+                    <th className="px-3 py-2.5">Verified APIs &amp; Directives</th>
+                    <th className="px-3 py-2.5">Repository File &amp; Lines</th>
+                    <th className="px-3 py-2.5 text-right">Inspect</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#222428]">
+                  {techRows.map((row) => (
+                    <tr key={row.capability} className="hover:bg-[#1D1F23]">
+                      <td className="px-3 py-2.5 font-semibold text-[#F2EFE9] align-top">
+                        {row.capability}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-[#B8BDC4] align-top">
+                        {row.qnxApis}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] align-top whitespace-nowrap">
+                        <div className="text-[#D4D8DE]">{row.artifactPath}</div>
+                        <div className="mt-0.5 font-bold text-[#C6A972]">{row.lineRange}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-right align-top whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onNavigate(
+                              row.verificationTarget.section,
+                              row.verificationTarget.subTab,
+                              row.verificationTarget.payload
+                            );
+                            onClose();
+                          }}
+                          className="rounded-[3px] border border-[#34373D] bg-[#1E2024] px-2.5 py-1 text-[11px] font-semibold text-[#D8DCE2] hover:border-[#C6A972] hover:text-[#F2EFE9]"
+                        >
+                          Inspect →
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#DFDDD5] bg-[#FFFFFF] px-6 py-3">
-          <span className="font-mono text-xs text-[#6E6D67]">
-            100% deterministic client-side engine · QEMU x86_64 &amp; RPi5 aarch64le targets
+        <div className="flex items-center justify-between border-t border-[#242629] bg-[#17181B] px-5 py-3">
+          <span className="font-mono text-[11px] text-[#7E838B]">
+            Deterministic browser simulation + compile-ready QNX SDP 8.0 C99, mkifs, .qvmconf &amp; CLI export
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[4px] bg-[#141413] px-4 py-2 text-xs font-semibold text-[#F4F3EF] transition-colors hover:bg-[#2B2B29] whitespace-nowrap"
+            className="rounded-[4px] bg-[#D8DCE2] px-3.5 py-1.5 text-xs font-semibold text-[#0E0F10] transition-colors hover:bg-[#EAEDF0] whitespace-nowrap"
           >
             Return to Workbench
           </button>

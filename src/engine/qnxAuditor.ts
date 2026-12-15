@@ -22,11 +22,11 @@ export function auditQnxC99(source: string, fileName: string): AuditResult {
   const cleanLines = clean.split(/\r?\n/);
   const findings: AuditFinding[] = [];
 
-  // QNX-IPC-001: MsgReceive path without matching MsgReply or MsgError
-  if (/\bMsgReceive\s*\(/.test(clean)) {
+  // QNX-IPC-001: MsgReceive/MsgReceivev path without matching MsgReply/MsgReplyv or MsgError
+  if (/\bMsgReceivev?\s*\(/.test(clean)) {
     const hasReply = /\b(MsgReply|MsgReplyv|MsgError)\s*\(/.test(clean);
     if (!hasReply) {
-      const m = findFirstMatchLine(cleanLines, /\bMsgReceive\s*\(/);
+      const m = findFirstMatchLine(cleanLines, /\bMsgReceivev?\s*\(/);
       findings.push({
         ruleId: 'QNX-IPC-001',
         title: 'Silent IPC Deadlock: Missing MsgReply / MsgError',
@@ -34,9 +34,9 @@ export function auditQnxC99(source: string, fileName: string): AuditResult {
         line: m.line,
         snippet: rawLines[m.line - 1]?.trim() ?? m.snippet,
         rationale:
-          'QNX Neutrino MsgSend() blocks the caller in the REPLY state until the server explicitly invokes MsgReply() or MsgError(). Missing reply paths permanently hang safety-critical clients.',
+          'QNX Neutrino MsgSend()/MsgSendv() blocks the caller in the REPLY state until the server explicitly invokes MsgReply()/MsgReplyv() or MsgError(). Missing reply paths permanently hang safety-critical clients.',
         recommendation:
-          'Ensure every non-pulse rcvid (> 0) path terminates with MsgReply(rcvid, EOK, ...) or MsgError(rcvid, errno).',
+          'Ensure every non-pulse rcvid (> 0) path terminates with MsgReplyv(rcvid, EOK, ...) or MsgError(rcvid, errno).',
       });
     }
   }
@@ -109,7 +109,7 @@ export function auditQnxC99(source: string, fileName: string): AuditResult {
       rationale:
         'QNX resource managers and device drivers started as root retain full kernel capabilities unless explicitly dropped via procmgr_ability() after initialization.',
       recommendation:
-        'Call procmgr_ability(0, PROCMGR_ADN_ROOT | PROCMGR_AOP_DENY | PROCMGR_AID_EOL, ...) immediately after hardware/path attachment.',
+        'Call procmgr_ability(0, PROCMGR_ADN_ROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_MEM_PHYS, PROCMGR_AID_EOL) immediately after hardware/path attachment.',
     });
   }
 

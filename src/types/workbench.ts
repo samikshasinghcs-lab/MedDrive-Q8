@@ -1,10 +1,41 @@
-export type WorkbenchTabId =
-  | 'mission'
-  | 'auditor'
+export type WorkbenchSectionId =
+  | 'overview'
+  | 'static-analysis'
   | 'hypervisor'
-  | 'profiler'
-  | 'codelab'
-  | 'exporter';
+  | 'tracing'
+  | 'safety'
+  | 'build'
+  | 'repository'
+  | 'settings';
+
+export type WorkbenchTabId = WorkbenchSectionId;
+
+export type TargetArch = 'x86_64_qemu' | 'aarch64le_rpi5';
+
+export type AccentTheme = 'silver-gold' | 'pure-silver';
+
+export interface WorkbenchSettings {
+  projectName: string;
+  targetArch: TargetArch;
+  deadlineBudgetUs: number;
+  strictAsilD: boolean;
+  qnxHostPath: string;
+  qnxTargetPath: string;
+  telemetryRefreshMs: number;
+  accentTheme: AccentTheme;
+}
+
+export interface BuildRunRecord {
+  id: string;
+  timestamp: string;
+  target: TargetArch;
+  profile: 'hardened-rt' | 'debug-instr';
+  status: 'idle' | 'running' | 'passed' | 'failed';
+  durationSec: number;
+  ifsSizeKb: number;
+  deployedTarget: string;
+  logs: string[];
+}
 
 export type SimMode = 'unprotected' | 'qnx_rt';
 
@@ -97,11 +128,69 @@ export interface MkifsParsedGraph {
   virtualTarget: string;
   kernelBinary: string;
   instrumentedKernel: boolean;
+  sloggerConfigured: boolean;
+  secpolTags: string[];
   libraries: Array<{ name: string; present: boolean; required: boolean }>;
-  binaries: Array<{ name: string; perms: string; insecure: boolean }>;
+  binaries: Array<{ name: string; perms: string; insecure: boolean; secpolType?: string }>;
   startupCommands: string[];
   diagnostics: MkifsDiagnostic[];
   score: number;
+}
+
+export type QnxThreadState =
+  | 'STATE_RUNNING'
+  | 'STATE_RECEIVE'
+  | 'STATE_REPLY'
+  | 'STATE_SEND'
+  | 'STATE_INTR';
+
+export interface QnxPidinThread {
+  pid: number;
+  tid: number;
+  process: string;
+  secpolType: string;
+  basePriority: number;
+  effectivePriority: number;
+  piBoosted: boolean;
+  piBoostSource?: string;
+  cpu: number;
+  state: QnxThreadState;
+  ipcChannel: string;
+  lastSyscall: string;
+}
+
+export interface QnxAbilityRule {
+  ability: string;
+  domain: 'ROOT' | 'NONROOT' | 'CUSTOM';
+  policy: string;
+  locked: boolean;
+  status: 'DENIED' | 'ALLOWED' | 'ENFORCED';
+  lastBlockedAttempt?: string;
+}
+
+export interface RogueAccessEvent {
+  id: number;
+  timestamp: string;
+  attackerProc: string;
+  attackerUid: number;
+  secpolType: string;
+  targetPath: string;
+  syscall: string;
+  errnoCode: 'EPERM' | 'EACCES';
+  deniedAbility: string;
+  summary: string;
+}
+
+export interface QnxTechVerificationRow {
+  capability: string;
+  qnxApis: string;
+  artifactPath: string;
+  lineRange: string;
+  verificationTarget: {
+    section: WorkbenchSectionId;
+    subTab?: string;
+    payload?: string;
+  };
 }
 
 export interface QvmDiagnostic {
@@ -163,6 +252,10 @@ export interface CodelabStep {
   durationMin: number;
   domainTag: string;
   objectives: string[];
+  codeDiff?: {
+    title: string;
+    diff: string;
+  };
   commands: Array<{ label: string; code: string }>;
   quiz: {
     question: string;
@@ -178,4 +271,37 @@ export interface RepoArtifact {
   language: 'c' | 'makefile' | 'qnx' | 'bash' | 'javascript' | 'markdown' | 'text';
   description: string;
   content: string;
+}
+
+export interface ComplianceRuleMapping {
+  qnxRuleId: string;
+  misraId: string;
+  cweId: string;
+  category: string;
+  title: string;
+  status: 'pass' | 'fail';
+  occurrences: number;
+  affectedFiles: string[];
+}
+
+export interface SafetyRequirementItem {
+  id: string;
+  standard: string;
+  asil: 'ASIL-D' | 'ASIL-C' | 'QM';
+  title: string;
+  verificationSource: string;
+  section: WorkbenchSectionId;
+  subTab?: string;
+  status: 'verified' | 'action-required' | 'violation';
+  evidence: string;
+}
+
+export interface SearchResultItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: 'Section' | 'Module' | 'Rule' | 'Requirement' | 'Log' | 'Artifact' | 'Setting';
+  section: WorkbenchSectionId;
+  subTab?: string;
+  payload?: string;
 }

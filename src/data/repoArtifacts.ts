@@ -2,6 +2,7 @@ import { RepoArtifact } from '../types/workbench';
 import { C99_PRESETS } from './c99Sources';
 import { MKIFS_HARDENED_BUILD, QVMCONF_HARDENED } from './bootHypervisorPresets';
 import { generateCodelabMarkdown } from './codelabData';
+import { generateReadmeMarkdown } from './qnxTechMatrix';
 
 const LIBQ8SAFE_H = `/*
  * libq8safe.h — MIT-Licensed C99 Safety Primitives for QNX SDP 8.0
@@ -115,7 +116,7 @@ endif
 
 CC       = qcc -V$(QCC_VARIANT)
 CFLAGS   = -std=c99 -O2 -Wall -Wextra -Werror -D_QNX_SOURCE -I./include
-LDFLAGS  = -lsocket
+LDFLAGS  = # Add -lsocket if linking BSD V2X socket transport
 BIN_DIR  = bin/$(TARGET)
 IFS_OUT  = ifs/meddrive_q8_$(TARGET).ifs
 
@@ -200,12 +201,12 @@ function auditC99(source, fileName) {
   const lines = source.split(/\\r?\\n/);
   const findings = [];
 
-  if (/\\bMsgReceive\\s*\\(/.test(source) && !/\\b(MsgReply|MsgError)\\s*\\(/.test(source)) {
+  if (/\\bMsgReceivev?\\s*\\(/.test(source) && !/\\b(MsgReply|MsgReplyv|MsgError)\\s*\\(/.test(source)) {
     findings.push({
       ruleId: 'QNX-IPC-001',
       severity: 'critical',
-      line: findLine(lines, /\\bMsgReceive\\s*\\(/),
-      message: 'MsgReceive() path without matching MsgReply() or MsgError() leaves client permanently hung in REPLY state.',
+      line: findLine(lines, /\\bMsgReceivev?\\s*\\(/),
+      message: 'MsgReceive/MsgReceivev path without matching MsgReply/MsgReplyv or MsgError leaves client permanently hung in REPLY state.',
     });
   }
   if (/\\bpthread_mutex_init\\s*\\(/.test(source) && !/PTHREAD_PRIO_INHERIT/.test(source)) {
@@ -434,6 +435,14 @@ export const REPO_ARTIFACTS: RepoArtifact[] = [
     description:
       'Zero-dependency Node.js CLI running the exact 10-rule C99 static audit, .build lint, .qvmconf lint, and SARIF 2.1.0 export in CI/CD.',
     content: HOST_CLI_MJS,
+  },
+  {
+    path: 'README.md',
+    category: 'Host CLI & Docs',
+    language: 'markdown',
+    description:
+      'Complete QNX SDP 8.0 repository overview featuring the QNX-Specific Technologies Verification Table with exact file & line mappings.',
+    content: generateReadmeMarkdown(),
   },
   {
     path: 'CODELAB.md',

@@ -1,6 +1,6 @@
 {
   "name": "MedDrive-Q8",
-  "description": "Mixed-Criticality Medical, Robotics & Automotive Safety Workbench for QNX SDP 8.0 & QNX Hypervisor.",
+  "description": "Deterministic QNX SDP 8.0 & Hypervisor Safety Verification & Simulation Workbench paired with compile-ready C99 source modules, mkifs .build scripts, .qvmconf configs, and a cross-platform Node.js static audit CLI.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

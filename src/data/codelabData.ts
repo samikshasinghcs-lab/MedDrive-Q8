@@ -1,206 +1,371 @@
 import { CodelabStep } from '../types/workbench';
 
 export const CODELAB_TITLE =
-  'Zero to Deterministic: Building, Partitioning & Auditing a Mixed-Criticality Med-Robo-Auto System on QNX SDP 8.0 + Hypervisor (QEMU)';
+  'MedDrive-Q8 Codelab: Building, Partitioning & Auditing a Mixed-Criticality Medical, Robotics & Automotive System on QNX SDP 8.0 + Hypervisor';
 
 export const CODELAB_STEPS: CodelabStep[] = [
   {
     id: 1,
-    title: 'Bootstrapping QNX Everywhere (SDP 8.0 + Hypervisor + QEMU)',
-    subtitle: 'Source the SDP 8.0 toolchain, verify cross-compilers, and launch a 4-vCPU QEMU x86_64 target.',
-    durationMin: 10,
-    domainTag: 'QNX SDP 8.0 · QEMU',
+    title: 'Architecture & Zero-Install Fault Simulation',
+    subtitle:
+      'Understand why an autonomous trauma-care ambulance requires hard real-time isolation across Medical (Priority 63), 1 kHz Robotics Stabilization (Priority 55), and Automotive V2X/ADAS (Priority 25 / isolated guest VM), then reproduce priority inversion and V2X ER handoff live.',
+    durationMin: 5,
+    domainTag: 'Architecture · Fault Sim · V2X',
     objectives: [
-      'Initialize the QNX SDP 8.0 environment variables (QNX_HOST and QNX_TARGET).',
-      'Verify qcc cross-compilation targets for QEMU x86_64 and Raspberry Pi 5 (aarch64le).',
-      'Boot an instrumented procnto-smp-instr kernel image inside QEMU with 4 dedicated vCPUs.',
+      'Compare mixed-criticality budgets: Medical ECG/Infusion Governor (P63, < 200 µs), 1 kHz Trauma Robotic Arm (P55, 1000 µs period), and Automotive ADAS/V2X Guest VM (P25, vCPU 2–3).',
+      'Reproduce a > 15 ms priority-inversion latency spike in Overview -> Live Telemetry & Fault Sim by switching to Unprotected POSIX Mode and injecting CAN-Bus Flood + 4.2G Road Shock + ADAS AI Spike (98% CPU).',
+      'Switch to QNX SDP 8.0 + Hypervisor Hard-RT Mode and click Trigger V2X Crash Dispatch -> Nearest Trauma ER to verify ER telemetry streaming stays isolated while Medical & Robotics jitter remains < 180 µs.',
     ],
     commands: [
       {
-        label: 'Source QNX SDP 8.0 environment & verify qcc targets',
-        code: `source ~/qnx800/qnxsdp-env.sh
-qcc -V
-qcc -Vgcc_ntox86_64 -std=c99 -Wall -Wextra -I./qnx/include -o bin/medical_infusion_resmgr qnx/medical_infusion_resmgr.c
-qcc -Vgcc_ntoaarch64le -std=c99 -Wall -Wextra -I./qnx/include -o bin/rpi5/medical_infusion_resmgr qnx/medical_infusion_resmgr.c`,
+        label: 'Zero-Install Web Workbench Walkthrough (Overview -> Live Telemetry & Fault Sim)',
+        code: `# 1. Open Overview -> Live Telemetry & Fault Sim
+# 2. Select "Unprotected POSIX" mode
+# 3. Click "Inject All Faults" + "Trigger V2X Crash Dispatch -> Nearest Trauma ER"
+#    -> Observe Medical jitter > 15,000 us and V2X_ER_HANDOFF_DELAYED warning
+# 4. Toggle "QNX SDP 8.0 + Hypervisor Hard-RT" mode
+#    -> Observe Medical & Robotics drop below 180 us and QVM_V2X_ER_STREAM_ISOLATED
+# 5. Open Overview -> QNX 8.0 Kernel Inspector to watch live pidin PI boost (25r -> 63r)`,
       },
       {
-        label: 'Boot the 4-core QEMU x86_64 image',
-        code: `qemu-system-x86_64 -smp 4 -m 3072M -nographic \\
-  -kernel ifs/meddrive_q8.ifs \\
-  -serial mon:stdio -enable-kvm`,
+        label: 'Optional Local QNX SDP 8.0 Environment Verification',
+        code: `source /opt/qnx800/qnxsdp-env.sh
+qcc -V
+uname -a`,
       },
     ],
     quiz: {
-      question: 'Why does MedDrive-Q8 boot procnto-smp-instr instead of the standard procnto-smp kernel during verification?',
+      question:
+        'When V2X Crash Dispatch rerouting runs alongside a 98% ADAS AI CPU spike, what prevents the Medical Priority 63 infusion governor from missing its 200 µs deadline in QNX SDP 8.0 + Hypervisor Mode?',
       options: [
-        'It includes kernel instrumentation hooks required by tracelogger and traceprinter for microsecond IPC profiling.',
-        'It disables SMP multicore scheduling so all tasks run on Core 0.',
-        'It automatically enables root privileges for every POSIX process.',
-        'It replaces QNX Neutrino message passing with Linux pipes.',
+        'Disjoint physical vCPU pinning (vCPU 0–1 Safety RTOS vs. vCPU 2–3 Automotive Guest) combined with preemptive priority scheduling.',
+        'Disabling the automotive CAN gateway completely during emergency transit.',
+        'Running all medical, robotic, and AI workloads in a single shared Linux thread pool.',
+        'Increasing the medical infusion deadline budget from 200 µs to 50 ms.',
       ],
       correctIndex: 0,
       explanation:
-        'procnto-smp-instr includes low-overhead kernel trace instrumentation so tracelogger can capture THRUNNING, MSG_SENDV, and INT_ENTR events without distorting hard-RT timing.',
+        'QNX Hypervisor confines ADAS perception and V2X route recalculation strictly to isolated guest vCPUs (r2–r3), ensuring Hard-RT Medical (P63) and Robotics (P55) services on r0–r1 maintain sub-180 µs determinism.',
     },
   },
   {
     id: 2,
-    title: 'Writing a Deterministic Medical & Robotics Resource Manager with procmgr_ability',
-    subtitle: 'Eliminate priority inversion, dynamic heap jitter, and root privilege exposure in C99.',
-    durationMin: 15,
-    domainTag: 'Medical & Robotics',
+    title: 'Writing a Hardened QNX 8.0 Resource Manager & procmgr_ability() Policy',
+    subtitle:
+      'Convert an unsafe POSIX draft into a hardened QNX Neutrino POSIX Resource Manager (/dev/meddrive_infusion) using ChannelCreate(0), MsgReceivev()/MsgReplyv(), resmgr_attach(), and locked procmgr_ability() sandboxing.',
+    durationMin: 6,
+    domainTag: 'Medical · Neutrino IPC · Security',
     objectives: [
-      'Protect shared pump and gimbal state using PTHREAD_PRIO_INHERIT mutex attributes.',
-      'Bind hardware IRQs with InterruptAttachEvent + SIGEV_PULSE_INIT (IST pattern) instead of blocking ISRs.',
-      'Use CLOCK_MONOTONIC in TimerCreate for the 1 kHz active-stabilization loop and drop root with procmgr_ability().',
+      'Preserve QNX Neutrino message-driven Priority Inheritance by creating channels with ChannelCreate(0) (never _NTO_CHF_FIXED_PRIORITY) and mutexes with PTHREAD_PRIO_INHERIT.',
+      'Implement zero-copy scatter-gather IPC using iov_t vectors with MsgReceivev()/MsgReplyv() and custom io_read / io_write / io_devctl handlers on /dev/meddrive_infusion.',
+      'Lock down root privileges permanently after initialization using procmgr_ability(..., PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_MEM_PHYS, ...) and custom capability meddrive/infusion_override.',
     ],
+    codeDiff: {
+      title: 'qnx/medical_infusion_resmgr.c (Buggy Draft vs. Hardened QNX SDP 8.0)',
+      diff: `--- a/qnx/medical_infusion_resmgr.c (UNAUDITED DRAFT)
++++ b/qnx/medical_infusion_resmgr.c (HARDENED QNX SDP 8.0)
+@@ -28,25 +28,39 @@
+-    pthread_mutex_init(&g_pump_lock, NULL);
+-    resmgr_attach(dpp, &rattr, "/dev/meddrive_infusion",
+-                  _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr);
+-    /* BUG: malloc inside RT loop & early continue without MsgReply/MsgError */
+-    double *audit_buf = (double *)malloc(sizeof(double) * 16);
+-    if (msg.ecg_bpm > 150U) { continue; }
++    /* Preserve Priority Inheritance: ChannelCreate(0) + PTHREAD_PRIO_INHERIT */
++    int chid = ChannelCreate(0);
++    pthread_mutexattr_setprotocol(&mattr, PTHREAD_PRIO_INHERIT);
++    pthread_mutex_init(&g_pump_lock, &mattr);
++
++    io_funcs.read   = io_read_infusion;
++    io_funcs.write  = io_write_infusion;
++    io_funcs.devctl = io_devctl_infusion;
++    if (resmgr_attach(dpp, &rattr, "/dev/meddrive_infusion",
++                      _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr) == -1) {
++        return EXIT_FAILURE;
++    }
++
++    /* Custom capability + immutable least-privilege sandbox */
++    procmgr_ability_create("meddrive/infusion_override", PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY);
++    procmgr_ability(
++        0,
++        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY  | PROCMGR_AOP_LOCK | PROCMGR_AID_MEM_PHYS,
++        PROCMGR_ADN_ROOT    | PROCMGR_AOP_DENY  | PROCMGR_AOP_LOCK | PROCMGR_AID_IO,
++        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_LOCK | PROCMGR_AID_PUBLIC_CHANNEL,
++        PROCMGR_AID_EOL
++    );
++
++    /* Scatter-gather iov_t IPC: every rcvid > 0 terminates with MsgReplyv or MsgError */
++    int rcvid = MsgReceivev(chid, rx_iov, 2, NULL);
++    if (hdr.ecg_bpm > 150U) { MsgError(rcvid, EPERM); return; }
++    MsgReplyv(rcvid, EOK, tx_iov, 2);`,
+    },
     commands: [
       {
-        label: 'Compile all 4 hardened QNX 8.0 C99 modules with libq8safe.h',
-        code: `make -C qnx TARGET=x86_64 all
-# Or cross-compile for Raspberry Pi 5 (Cortex-A76):
-make -C qnx TARGET=aarch64le all`,
+        label: 'Compile medical_infusion_resmgr for QEMU x86_64 and Raspberry Pi 5 (aarch64le)',
+        code: `qcc -Vgcc_ntox86_64 -std=c99 -O2 -Wall -Wextra -I./qnx/include \\
+  -o qnx/bin/x86_64/medical_infusion_resmgr qnx/medical_infusion_resmgr.c
+
+# Cross-compile for Raspberry Pi 5:
+qcc -Vgcc_ntoaarch64le -std=c99 -O2 -Wall -Wextra -I./qnx/include \\
+  -o qnx/bin/aarch64le/medical_infusion_resmgr qnx/medical_infusion_resmgr.c`,
       },
       {
-        label: 'Verify least-privilege runtime abilities on target',
-        code: `pidin -p medical_infusion_resmgr fds
-pidin -p robotics_1khz_gimbal sched`,
+        label: 'Inspect live QNX thread states & test rogue access blocking',
+        code: `# On target QNX 8.0 shell:
+pidin -p medical_infusion_resmgr -F "%a %b %N %p %r %J %S"
+# Or in MedDrive-Q8 Web UI:
+# Open Overview -> QNX 8.0 Kernel Inspector -> Click "Simulate Rogue Process Access"`,
       },
     ],
     quiz: {
-      question: 'Which QNX Neutrino pattern safely handles a high-frequency IMU interrupt without blocking the microkernel?',
+      question:
+        'Why should a QNX 8.0 safety resource manager pass PROCMGR_AOP_LOCK to procmgr_ability() immediately after hardware/path attachment?',
       options: [
-        'Calling malloc() and printf() inside an InterruptAttach() kernel ISR.',
-        'Using InterruptAttachEvent() with SIGEV_PULSE_INIT to wake a prioritized Interrupt Service Thread (IST).',
-        'Polling in32() inside a Priority 10 background thread with sleep(1).',
-        'Opening the channel with _NTO_CHF_FIXED_PRIORITY.',
+        'It makes the dropped root abilities immutable so even a compromised thread cannot re-acquire physical memory or I/O privileges later.',
+        'It disables MsgReplyv() for all non-root clients.',
+        'It pins the process permanently to Core 3.',
+        'It enables dynamic malloc() inside interrupt service routines.',
       ],
-      correctIndex: 1,
+      correctIndex: 0,
       explanation:
-        'InterruptAttachEvent() avoids executing custom code in kernel interrupt context, delivering a prioritized pulse to a user-space IST that unmasks the IRQ cleanly.',
+        'PROCMGR_AOP_LOCK seals the process ability table permanently after initialization, preventing privilege escalation while preserving only explicitly allowed non-root capabilities.',
     },
   },
   {
     id: 3,
-    title: 'Catching Silent IPC Deadlocks & ISR Violations with meddrive-q8',
-    subtitle: 'Run the 10-rule deterministic static auditor locally and export SARIF 2.1.0 for CI/CD gates.',
-    durationMin: 10,
-    domainTag: 'Developer Tooling · CI/CD',
+    title: 'Safe User-Space Interrupts & Static Auditing with qnx-lens',
+    subtitle:
+      'Replace unsafe kernel ISRs (InterruptAttach + malloc/printf) and CLOCK_REALTIME in robotics_1khz_gimbal.c with InterruptAttachEvent + SIGEV_PULSE_INIT + CLOCK_MONOTONIC, then audit and export SARIF 2.1.0.',
+    durationMin: 5,
+    domainTag: 'Robotics · IST · qnx-lens SARIF',
     objectives: [
-      'Detect client REPLY-state deadlocks (MsgReceive without matching MsgReply or MsgError).',
-      'Catch _NTO_CHF_FIXED_PRIORITY priority-inversion hazards and unchecked mmap_device_io pointers.',
-      'Fail pull requests automatically using the standalone Node.js CLI (cli/meddrive-q8.mjs) and SARIF output.',
+      'Understand why calling malloc(), printf(), or pthread_mutex_lock() inside InterruptAttach() executes in kernel context and breaks hard real-time determinism.',
+      'Refactor robotics_1khz_gimbal.c to use InterruptAttachEvent(42, &irq_ev, _NTO_INTR_FLAGS_TRK_MSK), SIGEV_PULSE_INIT(), InterruptUnmask(), and TimerCreate(CLOCK_MONOTONIC, &timer_ev).',
+      'Run the deterministic 10-rule qnx-lens static auditor in Static Analysis (1-Click Hardening) and via the zero-dependency Host CLI (node cli/meddrive-q8.mjs) with SARIF 2.1.0 output.',
     ],
+    codeDiff: {
+      title: 'qnx/robotics_1khz_gimbal.c (Unsafe Kernel ISR vs. Hardened QNX 8.0 IST)',
+      diff: `--- a/qnx/robotics_1khz_gimbal.c (UNAUDITED DRAFT)
++++ b/qnx/robotics_1khz_gimbal.c (HARDENED QNX SDP 8.0)
+@@ -12,26 +12,24 @@
+-/* BUG: Blocking malloc/printf/mutex calls inside kernel ISR! */
+-static const struct sigevent *imu_irq_handler(void *area, int id) {
+-    double *sample = (double *)malloc(sizeof(double));
+-    pthread_mutex_lock(&g_imu_mutex);
+-    printf("IMU IRQ pitch=%.3f\\n", *sample);
+-    free(sample);
+-    pthread_mutex_unlock(&g_imu_mutex);
+-    return NULL;
+-}
+-InterruptAttach(42, imu_irq_handler, NULL, 0, 0);
+-TimerCreate(CLOCK_REALTIME, &ev);
++/* SAFE IST PATTERN: InterruptAttachEvent + SIGEV_PULSE_INIT + CLOCK_MONOTONIC */
++struct sigevent irq_ev;
++SIGEV_PULSE_INIT(&irq_ev, coid, 56, PULSE_CODE_IMU_IRQ, 0);
++g_irq_id = InterruptAttachEvent(IMU_IRQ_VECTOR, &irq_ev, _NTO_INTR_FLAGS_TRK_MSK);
++
++struct sigevent timer_ev;
++SIGEV_PULSE_INIT(&timer_ev, coid, 55, PULSE_CODE_1KHZ_TICK, 0);
++int tid = TimerCreate(CLOCK_MONOTONIC, &timer_ev);
++
++/* Inside prioritized user-space pulse handler (zero heap allocation): */
++if (code == PULSE_CODE_IMU_IRQ && g_irq_id >= 0) {
++    InterruptUnmask(IMU_IRQ_VECTOR, g_irq_id);
++}
++compute_pid_stabilization(&g_gimbal);
++libq8safe_kick(wd);`,
+    },
     commands: [
       {
-        label: 'Run the MedDrive-Q8 Host CLI against C99, .build, and .qvmconf files',
-        code: `node cli/meddrive-q8.mjs audit qnx/medical_infusion_resmgr.c --sarif report.sarif.json
-node cli/meddrive-q8.mjs lint-build qnx/meddrive_q8.build
-node cli/meddrive-q8.mjs lint-qvm qnx/meddrive_hypervisor.qvmconf`,
+        label: 'Run the qnx-lens Static Auditor CLI & Export SARIF 2.1.0 for GitHub/CI',
+        code: `node cli/meddrive-q8.mjs audit qnx/robotics_1khz_gimbal.c --sarif robotics.sarif.json
+node cli/meddrive-q8.mjs audit qnx/medical_infusion_resmgr.c --sarif medical.sarif.json
+node cli/meddrive-q8.mjs audit qnx/automotive_can_gateway.c --sarif can.sarif.json
+node cli/meddrive-q8.mjs audit qnx/lowlevel_imu_driver.c --sarif imu.sarif.json`,
+      },
+      {
+        label: 'Web UI Verification (Static Analysis -> QNX C99 Auditor)',
+        code: `# 1. Open Static Analysis -> select robotics_1khz_gimbal.c (20/100)
+# 2. Review QNX-ISR-004, QNX-TIME-008, QNX-PRIO-002, QNX-SAFE-010 findings
+# 3. Click "Apply 1-Click QNX 8.0 Hardening Fix" -> Score jumps to 100/100 CERTIFIED
+# 4. Click "Export SARIF 2.1.0 JSON" to download CI-ready SARIF findings`,
       },
     ],
     quiz: {
-      question: 'What happens to a QNX client thread if a resource manager receives its message via MsgReceive() and exits the branch without calling MsgReply() or MsgError()?',
+      question:
+        'Why must the 1 kHz trauma robotic stabilization arm use CLOCK_MONOTONIC instead of CLOCK_REALTIME in TimerCreate()?',
       options: [
-        'The client automatically retries after 1 millisecond.',
-        'The client thread remains permanently blocked in the REPLY state (silent IPC deadlock).',
-        'QNX Neutrino kills the server process immediately.',
-        'The message is rerouted to slogger2.',
+        'CLOCK_MONOTONIC is immune to NTP/PTP wall-clock adjustments that could stall or double-fire a 1 kHz control loop.',
+        'CLOCK_REALTIME is not supported in QNX SDP 8.0.',
+        'CLOCK_MONOTONIC automatically disables hardware interrupts.',
+        'CLOCK_REALTIME has a minimum resolution of 1 second.',
       ],
-      correctIndex: 1,
+      correctIndex: 0,
       explanation:
-        'QNX synchronous IPC blocks the sender in the REPLY state until the server explicitly calls MsgReply() or MsgError(). Missing reply paths are caught by rule QNX-IPC-001.',
+        'Wall-clock jumps during NTP/PTP synchronization can shift CLOCK_REALTIME timers forward or backward, violating deterministic 1 kHz robotics control periods.',
     },
   },
   {
     id: 4,
-    title: 'Partitioning Automotive ADAS from Safety RTOS in .qvmconf & .build',
-    subtitle: 'Build a verified IFS image with mkifs and enforce physical core isolation in QNX Hypervisor.',
-    durationMin: 15,
-    domainTag: 'Automotive · Hypervisor',
+    title: 'Assembling the mkifs Boot Image & .qvmconf Hypervisor Partition',
+    subtitle:
+      'Validate meddrive_q8.build (procnto-smp-instr, slogger2, shared libraries, inline secpol type tags) and meddrive_hypervisor.qvmconf (disjoint vCPU 0–1 vs. vCPU 2–3 pinning, SMMU, and read-only ADAS shmem).',
+    durationMin: 5,
+    domainTag: 'mkifs · secpol · QNX Hypervisor',
     objectives: [
-      'Assemble a minimal bootable Image File System (IFS) containing libc.so, libsocket.so, and hardened permissions (0550).',
-      'Pin Safety RTOS vCPUs to physical cores 0–1 (cpu sched 63,r0 / 55,r1) and ADAS Linux Guest to cores 2–3.',
-      'Restrict shared memory to read-only (ro) on the ADAS guest and isolate IMU MMIO via SMMU domains.',
+      'Configure [virtual=x86_64,bios +compress] boot = { startup-x86 -D8250 ... procnto-smp-instr -v } and [+script] startup-script with slogger2 -s 2048k & waitfor /dev/slog2.',
+      'Enforce 0550 binary permissions, mandatory libc.so / libsocket.so shared libraries, and inline secpol tags ([type=med_rt_t], [type=robo_rt_t], [type=can_gw_t], [type=imu_drv_t]).',
+      'Partition the 4-core SoC in meddrive_hypervisor.qvmconf using cpu sched 63,r0 / 55,r1 (Safety RTOS) vs. cpu sched 20,r2 / 20,r3 (ADAS Linux Guest) with smmu=safety_dom0 and read-only shmem.',
     ],
+    codeDiff: {
+      title: 'qnx/meddrive_hypervisor.qvmconf (Unpinned Contention vs. Hardened Partition)',
+      diff: `--- a/qnx/meddrive_hypervisor.qvmconf (UNAUDITED DRAFT)
++++ b/qnx/meddrive_hypervisor.qvmconf (HARDENED QNX HYPERVISOR)
+@@ -2,16 +2,18 @@
+ system meddrive_safety_rtos
+ ram 512M
+-cpu 2
+-pass loc 0xfe204000,0x100
+-vdev shmem loc 0x40000000 hostdev /dev/shmem/med_telemetry rw
++cpu sched 63,r0
++cpu sched 55,r1
++pass loc 0xfe204000,0x100 smmu=safety_dom0
++vdev shmem loc 0x40000000 hostdev /dev/shmem/med_telemetry ro_export
+ 
+ system automotive_adas_linux
+ ram 2048M
+-cpu 2
+-pass loc 0xfe204000,0x100
+-vdev shmem loc 0x40000000 hostdev /dev/shmem/med_telemetry rw
++cpu sched 20,r2
++cpu sched 20,r3
++vdev virtio-can loc 0x1c0b0000 intr gic:45
++vdev shmem loc 0x40000000 hostdev /dev/shmem/med_telemetry ro`,
+    },
     commands: [
       {
-        label: 'Build the QNX IFS boot image with mkifs',
-        code: `mkifs -v qnx/meddrive_q8.build ifs/meddrive_q8.ifs
-dumpifs -v ifs/meddrive_q8.ifs | head -n 30`,
+        label: 'Lint & Assemble the QNX SDP 8.0 Bootable IFS Image',
+        code: `node cli/meddrive-q8.mjs lint-build qnx/meddrive_q8.build
+node cli/meddrive-q8.mjs lint-qvm qnx/meddrive_hypervisor.qvmconf
+
+mkifs -v qnx/meddrive_q8.build qnx/ifs/meddrive_q8_x86_64.ifs
+dumpifs -v qnx/ifs/meddrive_q8_x86_64.ifs | head -n 30`,
       },
       {
-        label: 'Start the QNX Hypervisor VM with strict .qvmconf partitioning',
-        code: `qvm @qnx/meddrive_hypervisor.qvmconf`,
+        label: 'Launch QNX Hypervisor Partitioning Config',
+        code: `qvm @/etc/qvm/meddrive_hypervisor.qvmconf`,
       },
     ],
     quiz: {
-      question: 'Why must the ADAS Linux guest mount /dev/shmem/med_telemetry with the read-only (ro) flag in .qvmconf?',
+      question:
+        'In meddrive_hypervisor.qvmconf, what is achieved by combining "cpu sched 63,r0 / 55,r1" for Safety RTOS, "cpu sched 20,r2 / 20,r3" for ADAS Linux, and "vdev shmem ... ro" on the ADAS guest?',
       options: [
-        'To prevent a compromised or malfunctioning ADAS guest from corrupting medical infusion telemetry memory.',
-        'Because QNX Hypervisor does not support shared memory between guests.',
-        'To double the available RAM inside the Linux guest.',
-        'So the ADAS guest can execute ThreadCtl(_NTO_TCTL_IO, 0).',
+        'Temporal isolation (disjoint physical cores) and spatial isolation (ADAS cannot overwrite medical shared memory) for ISO 26262 Freedom from Interference.',
+        'Allowing the ADAS Linux guest to directly write to the physical IMU registers at 0xFE204000.',
+        'Disabling slogger2 and tracelogger in the Safety RTOS image.',
+        'Running both guests time-sliced on Core 0.',
       ],
       correctIndex: 0,
       explanation:
-        'Enforcing read-only shared memory on the lower-criticality ADAS guest guarantees spatial isolation (ISO 26262 / IEC 62304 Freedom from Interference).',
+        'Disjoint physical core pinning prevents CPU starvation (temporal isolation), while read-only shmem and exclusive SMMU pass-through prevent memory corruption (spatial isolation).',
     },
   },
   {
     id: 5,
     title: 'Profiling Microsecond IPC Determinism with tracelogger & traceprinter',
-    subtitle: 'Capture live kernel events under 98% ADAS load and prove < 200 µs medical/robotics P99 latency.',
-    durationMin: 10,
-    domainTag: 'Verification & Telemetry',
+    subtitle:
+      'Capture a live QNX 8.0 kernel trace (.kev), decode it with traceprinter, verify sub-200 µs P99 IPC round-trip latency in the Trace Profiler, and build/boot on QEMU x86_64 or Raspberry Pi 5.',
+    durationMin: 4,
+    domainTag: 'tracelogger · QEMU · RPi5',
     objectives: [
-      'Capture a 5-second kernel event buffer (.kev) using tracelogger while stressing ADAS vCPUs.',
-      'Convert binary kernel events to human-readable microsecond timelines using traceprinter.',
-      'Import the trace into MedDrive-Q8 Tab 4 to verify P99 IPC round-trip latency stays under 180 µs with 0 deadline misses.',
+      'Capture a kernel event buffer on the instrumented procnto-smp-instr kernel via tracelogger -n1 -f /tmp/meddrive.kev.',
+      'Decode binary kernel events with traceprinter and verify P99 IPC round-trip latency <= 118 µs (0 deadline misses) in Tracing & Diagnostics -> Trace Profiler.',
+      'Build and boot the complete MedDrive-Q8 image on QEMU x86_64 (qcc -Vgcc_ntox86_64) or cross-compile for Raspberry Pi 5 (qcc -Vgcc_ntoaarch64le).',
     ],
     commands: [
       {
-        label: 'Capture kernel trace on target & format with traceprinter',
-        code: `tracelogger -s 5 -n 4 -f /tmp/meddrive_rt.kev
-traceprinter -f /tmp/meddrive_rt.kev -o /tmp/meddrive_trace.txt
+        label: 'Capture & Decode QNX 8.0 Kernel Trace (tracelogger + traceprinter)',
+        code: `# On QNX SDP 8.0 target running procnto-smp-instr:
+tracelogger -n1 -f /tmp/meddrive.kev
+traceprinter -f /tmp/meddrive.kev -o /tmp/meddrive_trace.txt
 head -n 40 /tmp/meddrive_trace.txt`,
+      },
+      {
+        label: 'Full Build & Boot Commands — QEMU x86_64 & Raspberry Pi 5 (aarch64le)',
+        code: `# Build all 4 C99 services & IFS for QEMU x86_64:
+make -C qnx TARGET=x86_64 ifs
+qemu-system-x86_64 -smp 4,cores=4,threads=1 -m 3072M -nographic \\
+  -kernel qnx/ifs/meddrive_q8_x86_64.ifs -serial mon:stdio -enable-kvm
+
+# Cross-compile all 4 C99 services & IFS for Raspberry Pi 5 (Cortex-A76):
+qcc -Vgcc_ntoaarch64le -std=c99 -O2 -Wall -Wextra -I./qnx/include \\
+  -o qnx/bin/aarch64le/medical_infusion_resmgr qnx/medical_infusion_resmgr.c
+make -C qnx TARGET=aarch64le ifs`,
       },
     ],
     quiz: {
-      question: 'Under a 98% CPU ADAS perception spike, what confirms true QNX Hypervisor Freedom from Interference in traceprinter output?',
+      question:
+        'Which kernel trace result proves QNX SDP 8.0 + Hypervisor determinism under a 98% ADAS AI perception spike?',
       options: [
-        'med_infusion_mgr and robo_1khz_ctrl keep P99 IPC latency under 200 µs with 0 deadline misses on cores 0–1 while adas_ai_guest runs on cores 2–3.',
-        'adas_ai_guest preempts Core 0 so AI frames finish before ECG alerts.',
-        'Context switches drop to zero because timers are disabled.',
-        'Medical infusion latency rises to 14,820 µs.',
+        'med_infusion_mgr (P63) and robo_1khz_ctrl (P55) sustain P99 IPC round-trip latency <= 200 µs (118 µs verified) with 0 deadline misses on cores 0–1.',
+        'Priority inversion pushes medical IPC round-trip latency to 14,820 µs with 5 deadline misses.',
+        'procnto-smp runs without instrumentation so traceprinter outputs 0 events.',
+        'adas_ai_guest preempts Core 0 during cardiac arrhythmia interrupts.',
       ],
       correctIndex: 0,
       explanation:
-        'Hardware-enforced core pinning (r0/r1 vs r2/r3) and priority inheritance guarantee deterministic sub-200 µs execution for medical and robotic loops regardless of ADAS guest saturation.',
+        'Sub-200 µs P99 IPC latency with zero deadline misses across cores 0–1 while cores 2–3 run saturated ADAS perception proves deterministic Freedom from Interference.',
     },
   },
 ];
 
 export function generateCodelabMarkdown(): string {
+  const totalMin = CODELAB_STEPS.reduce((sum, s) => sum + s.durationMin, 0);
   const lines: string[] = [
     `# ${CODELAB_TITLE}`,
     '',
-    'This hands-on codelab walks through building, sandboxing, partitioning, auditing, and profiling a mixed-criticality autonomous trauma-care unit on **QNX SDP 8.0** and **QNX Hypervisor** targeting QEMU (`x86_64`) and Raspberry Pi 5 (`aarch64le`).',
+    `> **Estimated Completion Time:** ~${totalMin} minutes  `,
+    '> **Target Audience:** Embedded, robotics, and automotive developers learning **QNX SDP 8.0** and **QNX Hypervisor**  ',
+    '> **Execution Paths:** Zero-install **MedDrive-Q8 Live Web Workbench** *or* local **QNX Everywhere SDP 8.0 + QEMU (`x86_64`) / Raspberry Pi 5 (`aarch64le`)**',
+    '',
+    '## Table of Contents',
     '',
   ];
 
   for (const step of CODELAB_STEPS) {
-    lines.push(`## Step ${step.id}: ${step.title}`);
-    lines.push(`*Duration: ~${step.durationMin} min | Domain: ${step.domainTag}*`);
+    const slug = `step-${step.id}-${step.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')}-${step.durationMin}-mins`;
+    lines.push(
+      `${step.id}. [Step ${step.id}: ${step.title} (${step.durationMin} mins)](#${slug})`
+    );
+  }
+  lines.push('');
+  lines.push('---');
+  lines.push('');
+
+  for (const step of CODELAB_STEPS) {
+    lines.push(`## Step ${step.id}: ${step.title} (${step.durationMin} mins)`);
+    lines.push(`*Domain: ${step.domainTag}*`);
     lines.push('');
     lines.push(step.subtitle);
     lines.push('');
-    lines.push('### Objectives');
+    lines.push('### Learning Objectives');
     for (const obj of step.objectives) {
       lines.push(`- ${obj}`);
     }
     lines.push('');
-    lines.push('### Commands');
+
+    if (step.codeDiff) {
+      lines.push(`### Code Diff — ${step.codeDiff.title}`);
+      lines.push('```diff');
+      lines.push(step.codeDiff.diff);
+      lines.push('```');
+      lines.push('');
+    }
+
+    lines.push('### Hands-On Commands & Workbench Steps');
     for (const cmd of step.commands) {
       lines.push(`**${cmd.label}**`);
       lines.push('```bash');
@@ -208,15 +373,23 @@ export function generateCodelabMarkdown(): string {
       lines.push('```');
       lines.push('');
     }
-    lines.push('### Knowledge Check');
-    lines.push(`**Q:** ${step.quiz.question}`);
+
+    lines.push(`### Self-Check Quiz (Step ${step.id})`);
+    lines.push(`**Question:** ${step.quiz.question}`);
     lines.push('');
     step.quiz.options.forEach((opt, idx) => {
-      const marker = idx === step.quiz.correctIndex ? ' (Correct)' : '';
-      lines.push(`${idx + 1}. ${opt}${marker}`);
+      const letter = String.fromCharCode(65 + idx);
+      lines.push(`- **${letter}.** ${opt}`);
     });
     lines.push('');
-    lines.push(`> **Rationale:** ${step.quiz.explanation}`);
+    const correctLetter = String.fromCharCode(65 + step.quiz.correctIndex);
+    lines.push('<details>');
+    lines.push('<summary>Reveal Answer &amp; Rationale</summary>');
+    lines.push('');
+    lines.push(`**Answer:** **${correctLetter}** — ${step.quiz.explanation}`);
+    lines.push('</details>');
+    lines.push('');
+    lines.push('---');
     lines.push('');
   }
 

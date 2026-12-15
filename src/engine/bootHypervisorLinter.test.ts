@@ -11,6 +11,8 @@ import {
 test('mkifs .build validator catches buggy draft errors and certifies hardened production build', () => {
   const buggy = parseAndLintMkifsBuild(MKIFS_BUGGY_BUILD);
   assert.equal(buggy.instrumentedKernel, false);
+  assert.equal(buggy.sloggerConfigured, false);
+  assert.equal(buggy.secpolTags.length, 0);
   assert.ok(buggy.diagnostics.length >= 4);
   assert.ok(buggy.score < 50);
   assert.equal(buggy.libraries.find((l) => l.name === 'libc.so')?.present, false);
@@ -18,6 +20,9 @@ test('mkifs .build validator catches buggy draft errors and certifies hardened p
 
   const hardened = parseAndLintMkifsBuild(MKIFS_HARDENED_BUILD);
   assert.equal(hardened.instrumentedKernel, true);
+  assert.equal(hardened.sloggerConfigured, true);
+  assert.ok(hardened.secpolTags.includes('med_rt_t'));
+  assert.equal(hardened.secpolTags.length, 4);
   assert.equal(hardened.kernelBinary, 'procnto-smp-instr');
   assert.equal(hardened.diagnostics.length, 0);
   assert.equal(hardened.score, 100);

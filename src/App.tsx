@@ -1,40 +1,55 @@
 import { useState } from 'react';
 import { BootHypervisorTab } from './components/BootHypervisorTab';
-import { CodelabTab } from './components/CodelabTab';
-import { Header } from './components/Header';
+import { BuildDeploymentSection } from './components/BuildDeploymentSection';
 import { JudgeTourModal } from './components/JudgeTourModal';
-import { MissionControlTab } from './components/MissionControlTab';
+import { OverviewSection } from './components/OverviewSection';
 import { RepoExporterTab } from './components/RepoExporterTab';
+import { SafetyValidationSection } from './components/SafetyValidationSection';
+import { SettingsSection } from './components/SettingsSection';
+import { Sidebar } from './components/Sidebar';
 import { StaticAuditorTab } from './components/StaticAuditorTab';
+import { TopBar } from './components/TopBar';
 import { TraceProfilerTab } from './components/TraceProfilerTab';
-import { WorkbenchTabId } from './types/workbench';
+import { WorkbenchProvider, useWorkbench } from './state/WorkbenchContext';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkbenchTabId>('mission');
-  const [judgeTourOpen, setJudgeTourOpen] = useState<boolean>(false);
+function WorkbenchShell() {
+  const { activeSection, judgeTourOpen, setJudgeTourOpen, navigateTo } = useWorkbench();
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
 
   return (
-    <div className="min-h-screen bg-[#F4F3EF] text-[#141413]">
-      <Header
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onOpenJudgeTour={() => setJudgeTourOpen(true)}
-      />
+    <div className="flex min-h-screen bg-[#0E0F10] text-[#F2EFE9] lg:h-screen lg:overflow-hidden">
+      <Sidebar mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-        {activeTab === 'mission' && <MissionControlTab />}
-        {activeTab === 'auditor' && <StaticAuditorTab />}
-        {activeTab === 'hypervisor' && <BootHypervisorTab />}
-        {activeTab === 'profiler' && <TraceProfilerTab />}
-        {activeTab === 'codelab' && <CodelabTab />}
-        {activeTab === 'exporter' && <RepoExporterTab />}
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col lg:overflow-hidden">
+        <TopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
+
+        <main className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-5">
+          <div className="mx-auto max-w-[1400px]">
+            {activeSection === 'overview' && <OverviewSection />}
+            {activeSection === 'static-analysis' && <StaticAuditorTab />}
+            {activeSection === 'hypervisor' && <BootHypervisorTab />}
+            {activeSection === 'tracing' && <TraceProfilerTab />}
+            {activeSection === 'safety' && <SafetyValidationSection />}
+            {activeSection === 'build' && <BuildDeploymentSection />}
+            {activeSection === 'repository' && <RepoExporterTab />}
+            {activeSection === 'settings' && <SettingsSection />}
+          </div>
+        </main>
+      </div>
 
       <JudgeTourModal
         open={judgeTourOpen}
         onClose={() => setJudgeTourOpen(false)}
-        onNavigate={(tab) => setActiveTab(tab)}
+        onNavigate={(section, subTab, payload) => navigateTo(section, subTab, payload)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <WorkbenchProvider>
+      <WorkbenchShell />
+    </WorkbenchProvider>
   );
 }

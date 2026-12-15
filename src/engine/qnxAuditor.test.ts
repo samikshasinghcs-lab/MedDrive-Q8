@@ -62,3 +62,32 @@ test('SARIF 2.1.0 report generates valid JSON schema with findings', () => {
   assert.equal(sarif.runs[0].results.length, res.findings.length);
   assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, `qnx/${medical.fileName}`);
 });
+
+test('all hardened C99 modules use only authentic QNX SDP 8.0 APIs and headers', () => {
+  const combined = C99_PRESETS.map((p) => p.hardenedCode).join('\n');
+  const requiredTokens = [
+    '<sys/neutrino.h>',
+    '<sys/iofunc.h>',
+    '<sys/dispatch.h>',
+    '<sys/procmgr.h>',
+    '<hw/inout.h>',
+    'ChannelCreate(',
+    'ConnectAttach(',
+    'ConnectClientInfo(',
+    'MsgSendv(',
+    'MsgReceivev(',
+    'MsgReplyv(',
+    'MsgSendPulse(',
+    'resmgr_attach(',
+    'procmgr_ability(',
+    'InterruptAttachEvent(',
+    'mmap_device_io(',
+    'CLOCK_MONOTONIC',
+  ];
+  for (const token of requiredTokens) {
+    assert.ok(combined.includes(token), `Missing required QNX SDP 8.0 API/header: ${token}`);
+  }
+  assert.ok(!combined.includes('PROCMGR_AID_DEFAULT_DENY'), 'Non-existent macro PROCMGR_AID_DEFAULT_DENY must not appear');
+  assert.ok(!combined.includes('ConnectClientInfoExt('), 'Mismatched ConnectClientInfoExt(&cinfo) signature must not appear');
+});
+

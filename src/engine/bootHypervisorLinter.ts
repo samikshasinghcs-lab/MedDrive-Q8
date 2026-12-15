@@ -60,28 +60,47 @@ export function parseAndLintMkifsBuild(script: string): MkifsParsedGraph {
     }
   }
 
-  // Parse binaries and permissions
-  const binaries: Array<{ name: string; perms: string; insecure: boolean }> = [];
-  const binaryRegex = /(?:\[([^\]]*perms=(\d+)[^\]]*)\]\s+)?(medical_infusion_resmgr|robotics_1khz_gimbal|automotive_can_gateway|lowlevel_imu_driver)=[^\s]+/g;
+  // Parse binaries, permissions, and inline secpol security policy tags ([type=med_rt_t])
+  const binaries: Array<{ name: string; perms: string; insecure: boolean; secpolType?: string }> = [];
+  const secpolTags: string[] = [];
+  const binaryRegex = /(?:\[([^\]]*)\]\s+)?(medical_infusion_resmgr|robotics_1khz_gimbal|automotive_can_gateway|lowlevel_imu_driver)=[^\s]+/g;
   let match: RegExpExecArray | null;
   while ((match = binaryRegex.exec(script)) !== null) {
-    const perms = match[2] ?? '0755';
-    const name = match[3];
+    const attrs = match[1] ?? '';
+    const permsMatch = attrs.match(/perms=(\d+)/);
+    const typeMatch = attrs.match(/type=([\w-]+)/);
+    const perms = permsMatch ? permsMatch[1] : '0755';
+    const secpolType = typeMatch ? typeMatch[1] : undefined;
+    if (secpolType) {
+      secpolTags.push(secpolType);
+    }
+    const name = match[2];
     const insecure = perms === '0777' || perms.endsWith('7') || perms.endsWith('6');
-    binaries.push({ name, perms, insecure });
+    binaries.push({ name, perms, insecure, secpolType });
     if (insecure) {
       diagnostics.push({
         id: `MKIFS-PERM-${name.slice(0, 4).toUpperCase()}`,
         severity: 'error',
         line: findLineNumber(lines, new RegExp(name)),
         message: `Binary "${name}" has overly permissive mode ${perms} (world-writable/executable).`,
-        fix: `Restrict to [uid=0 gid=0 perms=0550] (or non-root uid=100 for automotive gateway).`,
+        fix: `Restrict to [uid=0 gid=0 perms=0550 type=med_rt_t] (or non-root uid=100 for automotive gateway).`,
       });
     }
   }
 
+  if (binaries.length > 0 && secpolTags.length === 0) {
+    diagnostics.push({
+      id: 'MKIFS-SECPOL-006',
+      severity: 'warning',
+      line: findLineNumber(lines, /\[data=c\]/),
+      message: 'IFS binaries lack QNX 8.0 inline secpol security policy type tags (e.g. [type=med_rt_t]).',
+      fix: 'Annotate critical binaries with inline secpol type tags: [uid=0 gid=0 perms=0550 type=med_rt_t].',
+    });
+  }
+
   // Parse [+script] startup commands
   const startupCommands: string[] = [];
+  let sloggerConfigured = false;
   const scriptBlock = script.match(/\[\+script\][^{]*\{([\s\S]*?)\}/);
   if (scriptBlock) {
     const cmdLines = scriptBlock[1]
@@ -98,6 +117,19 @@ export function parseAndLintMkifsBuild(script: string): MkifsParsedGraph {
         line: findLineNumber(lines, /\[\+script\]/),
         message: 'Startup script launches real-time services without explicit priority or core affinity (on -p <prio> -C <core>).',
         fix: 'Launch safety services with "on -p 63 -C 0 medical_infusion_resmgr &" and "on -p 55 -C 1 robotics_1khz_gimbal &".',
+      });
+    }
+
+    const hasSlogger = cmdLines.some((c) => /\bslogger2\b/.test(c));
+    const hasWaitforSlog2 = cmdLines.some((c) => /waitfor\s+\/dev\/slog2/.test(c));
+    sloggerConfigured = hasSlogger && hasWaitforSlog2;
+    if (!sloggerConfigured) {
+      diagnostics.push({
+        id: 'MKIFS-SLOG-007',
+        severity: 'warning',
+        line: findLineNumber(lines, /\[\+script\]/),
+        message: 'Startup script missing deterministic slogger2 daemon and "waitfor /dev/slog2" readiness synchronization.',
+        fix: 'Add "slogger2 -s 2048k &" followed by "waitfor /dev/slog2 2" before starting safety resource managers.',
       });
     }
   } else {
@@ -117,6 +149,8 @@ export function parseAndLintMkifsBuild(script: string): MkifsParsedGraph {
     virtualTarget,
     kernelBinary,
     instrumentedKernel,
+    sloggerConfigured,
+    secpolTags,
     libraries,
     binaries,
     startupCommands,

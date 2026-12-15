@@ -29,23 +29,24 @@ ksh
 
 export const MKIFS_HARDENED_BUILD = `# MedDrive-Q8 Hardened mkifs Buildfile (QNX SDP 8.0 — QEMU x86_64 & RPi5 aarch64le)
 [virtual=x86_64,bios +compress] boot = {
-    startup-x86 -v -D8250
+    startup-x86 -D8250 -v
     # Instrumented Neutrino microkernel for tracelogger / traceprinter determinism proof
-    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr -v -ae
+    PATH=/proc/boot:/bin LD_LIBRARY_PATH=/proc/boot:/lib procnto-smp-instr -v -ae
 }
 
 [+script] startup-script = {
     procmgr_symlink ../../proc/boot/libc.so.6 /usr/lib/ldqnx-64.so.3
-    display_msg "MedDrive-Q8 Hard-RT Safety OS (QNX SDP 8.0) Ready"
-    slogger2 -s 64k -P 12 &
+    display_msg "MedDrive-Q8 SDP 8.0 Booting..."
+    slogger2 -s 2048k &
     waitfor /dev/slog2 2
 
-    # Launch low-level hardware driver and safety-critical RT services with strict priorities
+    # Launch low-level hardware driver and safety-critical RT services with strict priorities + secpol types
     on -p 58 -C 0 lowlevel_imu_driver &
     on -p 63 -C 0 medical_infusion_resmgr &
     on -p 55 -C 1 robotics_1khz_gimbal &
     on -p 25 -C 1 automotive_can_gateway &
-    waitfor /dev/meddrive/infusion 3
+    waitfor /dev/meddrive_infusion 3
+    waitfor /dev/robo_gimbal 3
     waitfor /dev/meddrive/can0 3
 
     # Launch QNX Hypervisor guest for isolated ADAS perception workload
@@ -64,10 +65,10 @@ libm.so
 libslog2.so
 
 [data=c]
-[uid=0 gid=0 perms=0550] medical_infusion_resmgr=bin/medical_infusion_resmgr
-[uid=0 gid=0 perms=0550] robotics_1khz_gimbal=bin/robotics_1khz_gimbal
-[uid=100 gid=100 perms=0550] automotive_can_gateway=bin/automotive_can_gateway
-[uid=0 gid=0 perms=0550] lowlevel_imu_driver=bin/lowlevel_imu_driver
+[uid=0 gid=0 perms=0550 type=med_rt_t] medical_infusion_resmgr=bin/medical_infusion_resmgr
+[uid=0 gid=0 perms=0550 type=robo_rt_t] robotics_1khz_gimbal=bin/robotics_1khz_gimbal
+[uid=100 gid=100 perms=0550 type=can_gw_t] automotive_can_gateway=bin/automotive_can_gateway
+[uid=0 gid=0 perms=0550 type=imu_drv_t] lowlevel_imu_driver=bin/lowlevel_imu_driver
 [perms=0555] slogger2
 [perms=0555] tracelogger
 [perms=0555] qvm

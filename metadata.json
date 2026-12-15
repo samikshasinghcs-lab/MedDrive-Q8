@@ -1,0 +1,6 @@
+{
+  "name": "MedDrive-Q8",
+  "description": "Mixed-Criticality Medical, Robotics & Automotive Safety Workbench for QNX SDP 8.0 & QNX Hypervisor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
